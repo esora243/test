@@ -29,7 +29,7 @@ function firstRelation<T>(relation: T | T[] | null | undefined): T | null {
   return Array.isArray(relation) ? relation[0] ?? null : relation;
 }
 
-export function readSchedule(schedule: unknown): Pick<TimetableClassDto, "day" | "period" | "startsAt" | "endsAt"> | null {
+function readSchedule(schedule: unknown): Pick<TimetableClassDto, "day" | "period" | "startsAt" | "endsAt"> | null {
   if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) return null;
   const value = schedule as Record<string, unknown>;
   const day = value.day ?? value.weekday;

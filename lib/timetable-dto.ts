@@ -20,14 +20,6 @@ export type TimetableClassDto = {
 
 export type TimetableGridDto = Record<TimetableDay, Record<number, TimetableClassDto>>;
 
-export type TimetableResponse = {
-  ok: true;
-  days: TimetableDay[];
-  periods: number[];
-  items: TimetableClassDto[];
-  grid: TimetableGridDto;
-};
-
 export type UserTimetableEntryDto = {
   id: string;
   classId: string;

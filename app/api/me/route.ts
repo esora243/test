@@ -1,22 +1,15 @@
-import { NextResponse } from "next/server";
-import { readSessionFromCookies } from "@/lib/auth/session";
+import { unauthorizedResult } from "@/lib/api-results";
+import { sessionJsonRoute } from "@/lib/next-json-route";
 import { getMeForSession } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await readSessionFromCookies();
-  if (!session) {
-    return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Login is required" } }, { status: 401 });
-  }
-
-  try {
-    const me = await getMeForSession(session);
-    if (!me) {
-      return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Login is required" } }, { status: 401 });
-    }
-    return NextResponse.json({ ok: true, item: me });
-  } catch {
-    return NextResponse.json({ ok: false, error: { code: "internal_error", message: "Failed to fetch profile" } }, { status: 500 });
-  }
+  return sessionJsonRoute(
+    { code: "internal_error", message: "Failed to fetch profile" },
+    async (session) => {
+      const me = await getMeForSession(session);
+      return me ? { body: { ok: true, item: me } } : unauthorizedResult();
+    },
+  );
 }

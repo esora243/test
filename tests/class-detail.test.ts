@@ -7,18 +7,13 @@ import {
   addClassTaskJson,
   getClassMemoJson,
   listClassResourcesJson,
+  putClassMemoJson,
   putClassTaskStatusJson,
   upsertClassTagsJson,
 } from "../lib/class-detail-route-handlers";
+import { withRequiredSession } from "../lib/api-results";
 import {
   canAccessClass,
-  createActiveClassAccessPath,
-  createActiveTaskClassAccessPath,
-  createInsertClassResourceRequest,
-  createListClassResourcesPath,
-  createUpsertClassTagsRequest,
-  createUpsertClassMemoRequest,
-  createUpsertTaskStatusRequest,
   mapMemoRow,
   mapResourceRow,
   mapTagRow,
@@ -26,13 +21,6 @@ import {
 } from "../lib/class-detail-requests";
 
 test("class detail access checks require an active class page from the same university", () => {
-  const path = decodeURIComponent(createActiveClassAccessPath("class-1"));
-
-  assert.match(path, /^syllabus_class_entries\?/);
-  assert.match(path, /id=eq\.class-1/);
-  assert.match(path, /is_active=eq\.true/);
-  assert.match(path, /syllabus_pages!inner/);
-  assert.match(path, /syllabus_pages\.is_active=eq\.true/);
   assert.equal(
     canAccessClass(
       { id: "user-1", university_id: "univ-1", deactivated_at: null },
@@ -49,63 +37,15 @@ test("class detail access checks require an active class page from the same univ
   );
 });
 
-test("class resources list is class scoped and active only", () => {
-  const path = decodeURIComponent(createListClassResourcesPath("class-1"));
+test("class detail SQL stays active-page and own-user scoped", () => {
+  const source = readFileSync(join(process.cwd(), "lib/class-detail.ts"), "utf8");
 
-  assert.match(path, /^syllabus_class_resources\?/);
-  assert.match(path, /syllabus_class_entry_id=eq\.class-1/);
-  assert.match(path, /is_active=eq\.true/);
-});
-
-test("class resource insert records session user as creator and updater", () => {
-  const request = createInsertClassResourceRequest("user-1", "class-1", {
-    type: "zoom_url",
-    title: "Zoom",
-    url: "https://example.com/zoom",
-  });
-
-  assert.equal(request.path, "syllabus_class_resources");
-  assert.equal(request.init.method, "POST");
-  assert.deepEqual(JSON.parse(String(request.init.body)), {
-    syllabus_class_entry_id: "class-1",
-    resource_type: "zoom_url",
-    title: "Zoom",
-    url: "https://example.com/zoom",
-    created_by_user_id: "user-1",
-    updated_by_user_id: "user-1",
-  });
-});
-
-test("personal memo and tag writes are scoped by session user and class", () => {
-  const memo = createUpsertClassMemoRequest("user-1", "class-1", "memo");
-  assert.equal(memo.path, "user_class_memos?on_conflict=user_id%2Csyllabus_class_entry_id");
-  assert.deepEqual(JSON.parse(String(memo.init.body)), { user_id: "user-1", syllabus_class_entry_id: "class-1", body: "memo" });
-
-  const tags = createUpsertClassTagsRequest("user-1", "class-1", [{ label: "重要", color: "#ff6699" }]);
-  assert.equal(tags.path, "user_class_tags?on_conflict=user_id%2Csyllabus_class_entry_id%2Clabel");
-  assert.equal(tags.init.method, "POST");
-  assert.match(String((tags.init.headers as Record<string, string>).Prefer), /resolution=merge-duplicates/);
-  assert.deepEqual(JSON.parse(String(tags.init.body)), [
-    { user_id: "user-1", syllabus_class_entry_id: "class-1", label: "重要", color: "#ff6699" },
-  ]);
-});
-
-test("task status write is own-user scoped and task access checks active class page", () => {
-  const accessPath = decodeURIComponent(createActiveTaskClassAccessPath("task-1"));
-  assert.match(accessPath, /^syllabus_class_tasks\?/);
-  assert.match(accessPath, /id=eq\.task-1/);
-  assert.match(accessPath, /is_active=eq\.true/);
-  assert.match(accessPath, /syllabus_class_entries\.is_active=eq\.true/);
-  assert.match(accessPath, /syllabus_class_entries\.syllabus_pages\.is_active=eq\.true/);
-
-  const request = createUpsertTaskStatusRequest("user-1", "task-1", "submitted", "2026-05-10T00:00:00.000Z");
-  assert.equal(request.path, "user_class_task_statuses?on_conflict=user_id%2Csyllabus_class_task_id");
-  assert.deepEqual(JSON.parse(String(request.init.body)), {
-    user_id: "user-1",
-    syllabus_class_task_id: "task-1",
-    status: "submitted",
-    completed_at: "2026-05-10T00:00:00.000Z",
-  });
+  assert.match(source, /sce\.is_active = true/);
+  assert.match(source, /sp\.is_active = true/);
+  assert.match(source, /where user_id = \$1\s+and syllabus_class_entry_id = \$2/);
+  assert.match(source, /created_by_user_id,\s+updated_by_user_id/);
+  assert.match(source, /values \(\$1, \$2, \$3\)/);
+  assert.match(source, /insert into user_class_task_statuses \(user_id, syllabus_class_task_id, status, completed_at\)/);
 });
 
 test("class detail rows map to DTOs without raw ownership fields", () => {
@@ -132,38 +72,17 @@ test("class detail rows map to DTOs without raw ownership fields", () => {
   assert.equal(mapTagRow({ id: "tag-1", syllabus_class_entry_id: "class-1", label: "重要", color: null, created_at: "c", updated_at: "u" }).classId, "class-1");
 });
 
-test("class detail JSON handlers do not touch dependencies without a session", async () => {
+test("shared session boundary does not touch class-detail dependencies without a session", async () => {
   let calls = 0;
-  const readSession = async () => null;
 
   assert.deepEqual(
-    await listClassResourcesJson({
-      readSession,
-      listResources: async () => {
+    await withRequiredSession(
+      async () => null,
+      async () => {
         calls += 1;
-        return [];
+        return { body: { ok: true } };
       },
-    }, "class-1"),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await getClassMemoJson({
-      readSession,
-      getMemo: async () => {
-        calls += 1;
-        return null;
-      },
-    }, "class-1"),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await putClassTaskStatusJson({
-      readSession,
-      putTaskStatus: async () => {
-        calls += 1;
-        return "updated";
-      },
-    }, "task-1", { status: "submitted" }),
+    ),
     { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
   );
   assert.equal(calls, 0);
@@ -174,30 +93,55 @@ test("class detail JSON handlers reject invalid inputs and preserve not-found co
 
   assert.equal(
     (await addClassResourceJson({
-      readSession: async () => session,
       addResource: async () => "created",
-    }, "class-1", { type: "zoom_url", url: "javascript:alert(1)" })).status,
+    }, session, "class-1", { type: "zoom_url", url: "javascript:alert(1)" })).status,
     400,
   );
   assert.deepEqual(
     await upsertClassTagsJson({
-      readSession: async () => session,
       upsertTags: async () => null,
-    }, "class-1", { tags: [{ label: "重要" }] }),
+    }, session, "class-1", { tags: [{ label: "重要" }] }),
     { body: { ok: false, error: { code: "not_found", message: "Class or task is not available" } }, status: 404 },
   );
   assert.equal(
     (await putClassTaskStatusJson({
-      readSession: async () => session,
       putTaskStatus: async () => "updated",
-    }, "task-1", { status: "done" })).status,
+    }, session, "task-1", { status: "done" })).status,
     400,
   );
   assert.equal(
     (await addClassTaskJson({
-      readSession: async () => session,
       addTask: async () => "created",
-    }, "class-1", { title: "課題", dueAt: "2026-05-10T09:00" })).status,
+    }, session, "class-1", { title: "課題", dueAt: "2026-05-10T09:00" })).status,
+    400,
+  );
+});
+
+test("class detail JSON handlers reject unsafe or oversized user content", async () => {
+  const session = { userId: "user-1" };
+
+  assert.equal(
+    (await addClassResourceJson({
+      addResource: async () => "created",
+    }, session, "class-1", { type: "material_url", title: "Material", url: "http://example.com/insecure" })).status,
+    400,
+  );
+  assert.equal(
+    (await addClassTaskJson({
+      addTask: async () => "created",
+    }, session, "class-1", { title: "x".repeat(121) })).status,
+    400,
+  );
+  assert.equal(
+    (await putClassMemoJson({
+      putMemo: async () => ({ classId: "class-1", body: "", updatedAt: null }),
+    }, session, "class-1", { body: "x".repeat(5001) })).status,
+    400,
+  );
+  assert.equal(
+    (await upsertClassTagsJson({
+      upsertTags: async () => [],
+    }, session, "class-1", { tags: [{ label: "valid", color: "red" }] })).status,
     400,
   );
 });
@@ -207,12 +151,11 @@ test("class task dueAt requires an explicit timezone before normalization", asyn
   let capturedDueAt: string | null = null;
 
   const result = await addClassTaskJson({
-    readSession: async () => session,
     addTask: async (_session, _classId, input) => {
       capturedDueAt = input.dueAt;
       return "created";
     },
-  }, "class-1", { title: "課題", dueAt: "2026-05-10T09:00:00+09:00" });
+  }, session, "class-1", { title: "課題", dueAt: "2026-05-10T09:00:00+09:00" });
 
   assert.deepEqual(result, { body: { ok: true, created: true } });
   assert.equal(capturedDueAt, "2026-05-10T00:00:00.000Z");
@@ -226,10 +169,14 @@ test("class detail routes require a session before class data access", () => {
     "app/api/me/class-tags/[classId]/route.ts",
     "app/api/me/class-task-statuses/[taskId]/route.ts",
   ];
+  const routeHelper = readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
+  const resultHelper = readFileSync(join(process.cwd(), "lib/api-results.ts"), "utf8");
 
   for (const route of routes) {
     const source = readFileSync(join(process.cwd(), route), "utf8");
-    assert.match(source, /readSessionFromCookies/);
-    assert.match(source, /status: 401/);
+    assert.match(source, /sessionJsonRoute|guardedSessionJsonBodyRoute/);
   }
+  assert.match(routeHelper, /readSessionFromCookies/);
+  assert.match(routeHelper, /withRequiredSession/);
+  assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);
 });

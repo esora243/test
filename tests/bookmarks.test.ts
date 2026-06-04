@@ -2,14 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import {
-  createActiveJobByIdPath,
-  createDeleteJobBookmarkRequest,
-  createInsertJobBookmarkRequest,
-  createListJobBookmarksPath,
-  mapBookmarkRowToDto,
-} from "../lib/bookmark-requests";
-import { deleteJobBookmarkJson, getBookmarksJson, saveJobBookmarkJson } from "../lib/bookmark-route-handlers";
+import { mapBookmarkRowToDto } from "../lib/bookmark-requests";
+import { deleteJobBookmarkJson, saveJobBookmarkJson } from "../lib/bookmark-route-handlers";
+import { withRequiredSession } from "../lib/api-results";
 import type { JobRow } from "../lib/jobs";
 
 function jobRow(overrides: Partial<JobRow> = {}): JobRow {
@@ -42,50 +37,19 @@ function jobRow(overrides: Partial<JobRow> = {}): JobRow {
   };
 }
 
-test("active job lookup rejects inactive and unpublished jobs by query condition", () => {
-  const path = decodeURIComponent(createActiveJobByIdPath("job-1", new Date("2026-05-10T00:00:00.000Z")));
+test("bookmark SQL stays scoped to active users and active published job bookmarks", () => {
+  const bookmarks = readFileSync(join(process.cwd(), "lib/bookmarks.ts"), "utf8");
+  const jobs = readFileSync(join(process.cwd(), "lib/jobs.ts"), "utf8");
 
-  assert.match(path, /^jobs\?/);
-  assert.match(path, /id=eq\.job-1/);
-  assert.match(path, /is_active=eq\.true/);
-  assert.match(path, /published_at\.is\.null/);
-  assert.match(path, /published_at\.lte\.2026-05-10T00:00:00\.000Z/);
-});
-
-test("bookmark list is scoped to the session user and job bookmarks only", () => {
-  const path = decodeURIComponent(createListJobBookmarksPath("user-1", new Date("2026-05-10T00:00:00.000Z")));
-
-  assert.match(path, /^bookmarks\?/);
-  assert.match(path, /user_id=eq\.user-1/);
-  assert.match(path, /content_type=eq\.job/);
-  assert.match(path, /jobs!inner/);
-  assert.match(path, /jobs\.is_active=eq\.true/);
-  assert.match(path, /jobs\.or=\(published_at\.is\.null,published_at\.lte\.2026-05-10T00:00:00\.000Z\)/);
-});
-
-test("bookmark save uses an idempotent job-only upsert payload", () => {
-  const request = createInsertJobBookmarkRequest("user-1", "job-1");
-
-  assert.equal(request.path, "bookmarks?on_conflict=user_id%2Ccontent_type%2Cjob_id");
-  assert.equal(request.init.method, "POST");
-  assert.deepEqual(JSON.parse(String(request.init.body)), {
-    user_id: "user-1",
-    content_type: "job",
-    source_system: "cms",
-    job_id: "job-1",
-  });
-  assert.match(String((request.init.headers as Record<string, string>).Prefer), /resolution=ignore-duplicates/);
-});
-
-test("bookmark delete is idempotently scoped to the session user and job id", () => {
-  const request = createDeleteJobBookmarkRequest("user-1", "job-1");
-  const path = decodeURIComponent(request.path);
-
-  assert.equal(request.init.method, "DELETE");
-  assert.match(path, /^bookmarks\?/);
-  assert.match(path, /user_id=eq\.user-1/);
-  assert.match(path, /content_type=eq\.job/);
-  assert.match(path, /job_id=eq\.job-1/);
+  assert.match(bookmarks, /deactivated_at is null/);
+  assert.match(bookmarks, /b\.user_id = \$1/);
+  assert.match(bookmarks, /b\.content_type = 'job'/);
+  assert.match(bookmarks, /j\.is_active = true/);
+  assert.match(bookmarks, /j\.published_at is null or j\.published_at <= now\(\)/);
+  assert.match(jobs, /where j\.id = \$1/);
+  assert.match(jobs, /and j\.is_active = true/);
+  assert.match(jobs, /and \(j\.published_at is null or j\.published_at <= now\(\)\)/);
+  assert.match(jobs, /normalizeExternalHttpsUrl\(row\.apply_url\)/);
 });
 
 test("bookmark delete does not require the job to remain publicly bookmarkable", () => {
@@ -93,7 +57,8 @@ test("bookmark delete does not require the job to remain publicly bookmarkable",
   const deleteFunction = implementation.match(/export async function deleteJobBookmarkForSession[\s\S]*?\n}/)?.[0] ?? "";
 
   assert.doesNotMatch(deleteFunction, /getActivePublishedJob/);
-  assert.match(deleteFunction, /createDeleteJobBookmarkRequest/);
+  assert.match(deleteFunction, /delete from bookmarks/);
+  assert.match(deleteFunction, /content_type = 'job'/);
 });
 
 test("bookmark rows map to saved job DTOs without campaign sync", () => {
@@ -127,45 +92,27 @@ test("bookmark rows map to saved job DTOs without campaign sync", () => {
 test("bookmark routes require a session before personal data access", () => {
   const listRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/route.ts"), "utf8");
   const itemRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/jobs/[jobId]/route.ts"), "utf8");
+  const routeHelper = readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
+  const resultHelper = readFileSync(join(process.cwd(), "lib/api-results.ts"), "utf8");
 
-  assert.match(listRoute, /readSessionFromCookies/);
-  assert.match(listRoute, /status: 401/);
-  assert.match(itemRoute, /readSessionFromCookies/);
-  assert.match(itemRoute, /status: 401/);
+  assert.match(listRoute, /sessionJsonRoute/);
+  assert.match(itemRoute, /guardedSessionJsonRoute/);
+  assert.match(routeHelper, /readSessionFromCookies/);
+  assert.match(routeHelper, /withRequiredSession/);
+  assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);
 });
 
-test("bookmark JSON handlers do not touch personal data dependencies without a session", async () => {
+test("shared session boundary does not touch personal data dependencies without a session", async () => {
   let calls = 0;
-  const readSession = async () => null;
 
   assert.deepEqual(
-    await getBookmarksJson({
-      readSession,
-      listBookmarks: async () => {
+    await withRequiredSession(
+      async () => null,
+      async () => {
         calls += 1;
-        return [];
+        return { body: { ok: true } };
       },
-    }),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await saveJobBookmarkJson({
-      readSession,
-      saveBookmark: async () => {
-        calls += 1;
-        return "saved";
-      },
-    }, "job-1"),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await deleteJobBookmarkJson({
-      readSession,
-      deleteBookmark: async () => {
-        calls += 1;
-        return "deleted";
-      },
-    }, "job-1"),
+    ),
     { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
   );
   assert.equal(calls, 0);
@@ -176,16 +123,14 @@ test("bookmark JSON handlers preserve POST not-found and DELETE idempotency cont
 
   assert.deepEqual(
     await saveJobBookmarkJson({
-      readSession: async () => session,
       saveBookmark: async () => "not_found",
-    }, "inactive-job"),
+    }, session, "inactive-job"),
     { body: { ok: false, error: { code: "not_found", message: "Job is not bookmarkable" } }, status: 404 },
   );
   assert.deepEqual(
     await deleteJobBookmarkJson({
-      readSession: async () => session,
       deleteBookmark: async () => "deleted",
-    }, "stale-job"),
+    }, session, "stale-job"),
     { body: { ok: true, saved: false } },
   );
 });

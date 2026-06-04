@@ -86,10 +86,39 @@ test("verifyLineIdToken fails when token is expired", async () => {
       verifyLineIdToken({
         idToken: "token",
         channelId: "channel",
-        fetchImpl: async () => Response.json({ aud: "channel", sub: "line-user-1", exp: 1 }),
+        fetchImpl: async () => Response.json({ iss: "https://access.line.me", aud: "channel", sub: "line-user-1", exp: 1 }),
       }),
     (error) => error instanceof LineTokenVerifyError && error.code === "line_token_expired" && error.httpStatus === 401,
   );
+});
+
+test("verifyLineIdToken fails when issuer is not LINE", async () => {
+  await assert.rejects(
+    () =>
+      verifyLineIdToken({
+        idToken: "token",
+        channelId: "channel",
+        fetchImpl: async () => Response.json({ iss: "https://example.com", aud: "channel", sub: "line-user-1" }),
+      }),
+    (error) => error instanceof LineTokenVerifyError && error.code === "line_token_issuer_mismatch",
+  );
+});
+
+test("verifyLineIdToken rejects oversized token payloads before upstream verification", async () => {
+  let calls = 0;
+  await assert.rejects(
+    () =>
+      verifyLineIdToken({
+        idToken: "x".repeat(4097),
+        channelId: "channel",
+        fetchImpl: async () => {
+          calls += 1;
+          return Response.json({ iss: "https://access.line.me", aud: "channel", sub: "line-user-1" });
+        },
+      }),
+    (error) => error instanceof LineTokenVerifyError && error.code === "line_token_invalid",
+  );
+  assert.equal(calls, 0);
 });
 
 test("verifyLineIdToken fails when sub is missing", async () => {
@@ -98,7 +127,7 @@ test("verifyLineIdToken fails when sub is missing", async () => {
       verifyLineIdToken({
         idToken: "token",
         channelId: "channel",
-        fetchImpl: async () => Response.json({ aud: "channel" }),
+        fetchImpl: async () => Response.json({ iss: "https://access.line.me", aud: "channel" }),
       }),
     (error) => error instanceof LineTokenVerifyError && error.code === "line_token_subject_missing",
   );

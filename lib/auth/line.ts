@@ -11,6 +11,9 @@ type LineVerifyResponse = {
   exp?: number;
 };
 
+const LINE_TOKEN_ISSUER = "https://access.line.me";
+const MAX_LINE_ID_TOKEN_LENGTH = 4096;
+
 type VerifyLineIdTokenOptions = {
   idToken: string;
   channelId?: string;
@@ -21,6 +24,7 @@ export class LineTokenVerifyError extends Error {
   code:
     | "line_channel_id_missing"
     | "line_token_invalid"
+    | "line_token_issuer_mismatch"
     | "line_token_audience_mismatch"
     | "line_token_expired"
     | "line_token_subject_missing"
@@ -76,6 +80,9 @@ export async function verifyLineIdToken({
   if (!channelId) {
     throw new LineTokenVerifyError("line_channel_id_missing", "LINE_CHANNEL_ID is not configured");
   }
+  if (idToken.length > MAX_LINE_ID_TOKEN_LENGTH) {
+    throw new LineTokenVerifyError("line_token_invalid", "LINE ID token is too large");
+  }
 
   const body = new URLSearchParams({ id_token: idToken, client_id: channelId });
   let response: Response;
@@ -102,6 +109,9 @@ export async function verifyLineIdToken({
   }
 
   const payload = (await response.json()) as LineVerifyResponse;
+  if (payload.iss !== LINE_TOKEN_ISSUER) {
+    throw new LineTokenVerifyError("line_token_issuer_mismatch", "LINE ID token issuer mismatch");
+  }
   if (payload.aud !== channelId) {
     throw new LineTokenVerifyError("line_token_audience_mismatch", "LINE ID token audience mismatch");
   }

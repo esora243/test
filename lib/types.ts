@@ -1,4 +1,16 @@
 // ===== 共通型定義 =====
+// Hugmeid mock デザイン反映 (v1.1 → v1.2):
+//   - kakunin-main 由来の UserProfile / Job / TimetableCell を追加
+//   - hugmeid-web 既存型 (FilterOptions / FAQ / Sponsor / Campaign / SavedEntry 等) は維持
+//   - SponsorTier は外部公開のため export 化
+
+export type UserProfile = {
+  gender: string;
+  grade: string;
+  university: string;
+  club: string;
+  specialty: string;
+};
 
 export type FilterOptions = {
   employmentType: string[];
@@ -67,7 +79,7 @@ export type Article = {
   url?: string;
 };
 
-type SponsorTier = "platinum" | "gold" | "supporter";
+export type SponsorTier = "platinum" | "gold" | "supporter";
 
 export type Sponsor = {
   id: string;
@@ -104,4 +116,11 @@ export type SavedEntry = {
   type: SavedItemType;
   id: string;
   savedAt: string;
+};
+
+export type TimetableCell = {
+  title: string;
+  room?: string;
+  style: string;
+  dots?: string[];
 };

@@ -1,7 +1,7 @@
 import type { BookmarkDto } from "./job-dto";
 import type { SavedEntry } from "./types";
 
-export function readSavedEntries(value: unknown): SavedEntry[] {
+function readSavedEntries(value: unknown): SavedEntry[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is SavedEntry => {
     if (!item || typeof item !== "object") return false;

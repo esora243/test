@@ -7,13 +7,10 @@ import {
   getUserTimetableJson,
   removeUserTimetableClassJson,
 } from "../lib/timetable-route-handlers";
+import { withRequiredSession } from "../lib/api-results";
 import {
   buildUserTimetableResponse,
   canAccessTimetableClass,
-  createActiveClassByIdPath,
-  createListUserTimetablePath,
-  createRemoveUserTimetableEntryRequest,
-  createUpsertUserTimetableEntryRequest,
   mapUserTimetableEntryRow,
   type UserTimetableEntryRow,
 } from "../lib/timetable-requests";
@@ -45,25 +42,7 @@ function entryRow(overrides: Partial<UserTimetableEntryRow> = {}): UserTimetable
   };
 }
 
-test("personal timetable list is scoped to the session user and active entries", () => {
-  const path = decodeURIComponent(createListUserTimetablePath("user-1"));
-
-  assert.match(path, /^user_timetable_entries\?/);
-  assert.match(path, /user_id=eq\.user-1/);
-  assert.match(path, /is_active=eq\.true/);
-  assert.match(path, /syllabus_class_entries!inner/);
-  assert.match(path, /syllabus_class_entries\.is_active=eq\.true/);
-  assert.match(path, /syllabus_class_entries\.syllabus_pages\.is_active=eq\.true/);
-});
-
-test("active class lookup rejects inactive classes before personal timetable insert", () => {
-  const path = decodeURIComponent(createActiveClassByIdPath("class-1"));
-
-  assert.match(path, /^syllabus_class_entries\?/);
-  assert.match(path, /id=eq\.class-1/);
-  assert.match(path, /is_active=eq\.true/);
-  assert.match(path, /syllabus_pages\.is_active=eq\.true/);
-  assert.match(path, /university_id/);
+test("personal timetable access checks reject cross-university classes", () => {
   assert.equal(
     canAccessTimetableClass(
       { university_id: "univ-1" },
@@ -80,23 +59,29 @@ test("active class lookup rejects inactive classes before personal timetable ins
   );
 });
 
-test("personal timetable add is idempotent and scoped to session user", () => {
-  const request = createUpsertUserTimetableEntryRequest("user-1", "class-1");
+test("personal timetable SQL stays session-user scoped and active-class only", () => {
+  const source = readFileSync(join(process.cwd(), "lib/personal-timetable.ts"), "utf8");
 
-  assert.equal(request.path, "user_timetable_entries?on_conflict=user_id%2Csyllabus_class_entry_id");
-  assert.equal(request.init.method, "POST");
-  assert.deepEqual(JSON.parse(String(request.init.body)), {
-    user_id: "user-1",
-    syllabus_class_entry_id: "class-1",
-    is_active: true,
-  });
-  assert.match(String((request.init.headers as Record<string, string>).Prefer), /resolution=merge-duplicates/);
+  assert.match(source, /ute\.user_id = \$1/);
+  assert.match(source, /ute\.is_active = true/);
+  assert.match(source, /sce\.is_active = true/);
+  assert.match(source, /sp\.is_active = true/);
+  assert.match(source, /on conflict \(user_id, syllabus_class_entry_id\)/);
+  assert.match(source, /where user_id = \$1\s+and syllabus_class_entry_id = \$2\s+and is_active = true/);
+});
+
+test("public timetable SQL only exposes official active class rows", () => {
+  const source = readFileSync(join(process.cwd(), "lib/timetable.ts"), "utf8");
+
+  assert.match(source, /sce\.is_active = true/);
+  assert.match(source, /sp\.is_active = true/);
+  assert.match(source, /sce\.is_official = true/);
 });
 
 test("personal timetable add checks same-university access before upsert", () => {
   const source = readFileSync(join(process.cwd(), "lib/personal-timetable.ts"), "utf8");
   const accessCheck = source.indexOf("canAccessTimetableClass(user, classRow)");
-  const upsert = source.indexOf("createUpsertUserTimetableEntryRequest(session.userId, classId)");
+  const upsert = source.indexOf("insert into user_timetable_entries");
 
   assert.ok(accessCheck > -1);
   assert.ok(upsert > -1);
@@ -105,7 +90,7 @@ test("personal timetable add checks same-university access before upsert", () =>
 
 test("personal timetable list filters existing cross-university rows", () => {
   const source = readFileSync(join(process.cwd(), "lib/personal-timetable.ts"), "utf8");
-  const rowsRead = source.indexOf("createListUserTimetablePath(session.userId)");
+  const rowsRead = source.indexOf("from user_timetable_entries ute");
   const listAccessCheck = source.indexOf("canAccessTimetableClass(user, classRow)");
   const mapRows = source.indexOf(".map(mapUserTimetableEntryRow)");
 
@@ -132,18 +117,6 @@ test("personal timetable list filters existing cross-university rows", () => {
   );
 });
 
-test("personal timetable remove is idempotently scoped to session user and class", () => {
-  const request = createRemoveUserTimetableEntryRequest("user-1", "class-1");
-  const path = decodeURIComponent(request.path);
-
-  assert.equal(request.init.method, "PATCH");
-  assert.match(path, /^user_timetable_entries\?/);
-  assert.match(path, /user_id=eq\.user-1/);
-  assert.match(path, /syllabus_class_entry_id=eq\.class-1/);
-  assert.match(path, /is_active=eq\.true/);
-  assert.deepEqual(JSON.parse(String(request.init.body)), { is_active: false });
-});
-
 test("personal timetable rows map into entries and grid without exposing raw table rows", () => {
   const entry = mapUserTimetableEntryRow(entryRow());
   assert.ok(entry);
@@ -159,45 +132,28 @@ test("personal timetable rows map into entries and grid without exposing raw tab
 test("personal timetable routes require a session before personal data access", () => {
   const listRoute = readFileSync(join(process.cwd(), "app/api/me/timetable/route.ts"), "utf8");
   const itemRoute = readFileSync(join(process.cwd(), "app/api/me/timetable/classes/[classId]/route.ts"), "utf8");
+  const routeHelper = readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
+  const resultHelper = readFileSync(join(process.cwd(), "lib/api-results.ts"), "utf8");
 
-  assert.match(listRoute, /readSessionFromCookies/);
-  assert.match(listRoute, /status: 401/);
-  assert.match(itemRoute, /readSessionFromCookies/);
-  assert.match(itemRoute, /status: 401/);
+  assert.match(listRoute, /sessionJsonRoute/);
+  assert.match(listRoute, /guardedSessionJsonBodyRoute/);
+  assert.match(itemRoute, /guardedSessionJsonRoute/);
+  assert.match(routeHelper, /readSessionFromCookies/);
+  assert.match(routeHelper, /withRequiredSession/);
+  assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);
 });
 
-test("personal timetable JSON handlers do not touch dependencies without a session", async () => {
+test("shared session boundary does not touch timetable dependencies without a session", async () => {
   let calls = 0;
-  const readSession = async () => null;
 
   assert.deepEqual(
-    await getUserTimetableJson({
-      readSession,
-      listTimetable: async () => {
+    await withRequiredSession(
+      async () => null,
+      async () => {
         calls += 1;
-        return null;
+        return { body: { ok: true } };
       },
-    }),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await addUserTimetableClassJson({
-      readSession,
-      addClass: async () => {
-        calls += 1;
-        return "added";
-      },
-    }, { classId: "class-1" }),
-    { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
-  );
-  assert.deepEqual(
-    await removeUserTimetableClassJson({
-      readSession,
-      removeClass: async () => {
-        calls += 1;
-        return "removed";
-      },
-    }, "class-1"),
+    ),
     { body: { ok: false, error: { code: "unauthorized", message: "Login is required" } }, status: 401 },
   );
   assert.equal(calls, 0);
@@ -208,16 +164,14 @@ test("personal timetable JSON handlers preserve inactive class and remove-missin
 
   assert.deepEqual(
     await addUserTimetableClassJson({
-      readSession: async () => session,
       addClass: async () => "not_found",
-    }, { classId: "inactive-class" }),
+    }, session, { classId: "inactive-class" }),
     { body: { ok: false, error: { code: "not_found", message: "Class is not available" } }, status: 404 },
   );
   assert.deepEqual(
     await removeUserTimetableClassJson({
-      readSession: async () => session,
       removeClass: async () => "removed",
-    }, "missing-class"),
+    }, session, "missing-class"),
     { body: { ok: true, removed: true } },
   );
 });

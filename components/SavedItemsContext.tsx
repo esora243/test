@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthContext";
+import { readRequiredApiJson } from "@/lib/api-client";
 import type { BookmarkDto } from "@/lib/job-dto";
 import { jobBookmarksToSavedEntries, readCampaignSavedEntries, readLegacyJobSavedEntries } from "@/lib/saved-items";
 import type { SavedEntry, SavedItemType } from "@/lib/types";
@@ -19,6 +20,9 @@ type SavedItemsContextType = {
   removeSaved: (type: SavedItemType, id: string | number) => Promise<void>;
   refreshJobBookmarks: (throwOnError?: boolean) => Promise<void>;
 };
+
+type BookmarksSuccess = { ok: true; items: BookmarkDto[] };
+type MutationSuccess = { ok: true };
 
 const SavedItemsContext = createContext<SavedItemsContextType | undefined>(undefined);
 
@@ -115,11 +119,8 @@ export function SavedItemsProvider({ children }: { children: ReactNode }) {
         if (throwOnError) throw new Error("ログイン状態を確認できませんでした");
         return;
       }
-      const data = (await response.json()) as { ok: true; items: BookmarkDto[] } | { ok: false; error?: { message?: string } };
+      const data = await readRequiredApiJson<BookmarksSuccess>(response, "保存済み求人の取得に失敗しました");
       if (!assertCurrentRequest()) return;
-      if (!response.ok || !data.ok) {
-        throw new Error(data.ok ? "保存済み求人の取得に失敗しました" : data.error?.message ?? "保存済み求人の取得に失敗しました");
-      }
       setJobBookmarks(data.items);
       setJobBookmarksUserId(requestUserId);
     } catch (caught) {
@@ -155,27 +156,26 @@ export function SavedItemsProvider({ children }: { children: ReactNode }) {
     [campaignSavedItems, visibleJobBookmarks],
   );
 
+  const mutateJobBookmark = useCallback(async (jobId: string, method: "POST" | "DELETE", failureMessage: string) => {
+    if (syncing) throw new Error("保存状態を同期中です。少し待ってから再試行してください");
+    if (jobMutationIds.current.has(jobId)) throw new Error("保存操作を処理中です。少し待ってから再試行してください");
+    jobMutationIds.current.add(jobId);
+    try {
+      const response = await fetch(`/api/me/bookmarks/jobs/${encodeURIComponent(jobId)}`, { method });
+      await readRequiredApiJson<MutationSuccess>(response, failureMessage);
+      await refreshJobBookmarks(true);
+      setLegacyJobSavedItems((current) => current.filter((item) => item.id !== jobId));
+    } finally {
+      jobMutationIds.current.delete(jobId);
+    }
+  }, [refreshJobBookmarks, syncing]);
+
   const toggleSaved = useCallback(async (type: SavedItemType, id: string | number) => {
     const normalizedId = String(id);
     if (type === "job") {
-      if (syncing) throw new Error("保存状態を同期中です。少し待ってから再試行してください");
-      if (jobMutationIds.current.has(normalizedId)) throw new Error("保存操作を処理中です。少し待ってから再試行してください");
       const nextSaved = !visibleJobBookmarks.some((bookmark) => bookmark.job.id === normalizedId);
-      jobMutationIds.current.add(normalizedId);
-      try {
-        const response = await fetch(`/api/me/bookmarks/jobs/${encodeURIComponent(normalizedId)}`, {
-          method: nextSaved ? "POST" : "DELETE",
-        });
-        const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: { message?: string } } | null;
-        if (!response.ok || data?.ok !== true) {
-          throw new Error(data?.error?.message ?? "求人保存の更新に失敗しました");
-        }
-        await refreshJobBookmarks(true);
-        setLegacyJobSavedItems((current) => current.filter((item) => item.id !== normalizedId));
-        return nextSaved;
-      } finally {
-        jobMutationIds.current.delete(normalizedId);
-      }
+      await mutateJobBookmark(normalizedId, nextSaved ? "POST" : "DELETE", "求人保存の更新に失敗しました");
+      return nextSaved;
     }
 
     let nextSaved = false;
@@ -191,29 +191,16 @@ export function SavedItemsProvider({ children }: { children: ReactNode }) {
     });
 
     return nextSaved;
-  }, [refreshJobBookmarks, syncing, visibleJobBookmarks]);
+  }, [mutateJobBookmark, visibleJobBookmarks]);
 
   const removeSaved = useCallback(async (type: SavedItemType, id: string | number) => {
     const normalizedId = String(id);
     if (type === "job") {
-      if (syncing) throw new Error("保存状態を同期中です。少し待ってから再試行してください");
-      if (jobMutationIds.current.has(normalizedId)) throw new Error("保存操作を処理中です。少し待ってから再試行してください");
-      jobMutationIds.current.add(normalizedId);
-      try {
-        const response = await fetch(`/api/me/bookmarks/jobs/${encodeURIComponent(normalizedId)}`, { method: "DELETE" });
-        const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: { message?: string } } | null;
-        if (!response.ok || data?.ok !== true) {
-          throw new Error(data?.error?.message ?? "求人保存の解除に失敗しました");
-        }
-        await refreshJobBookmarks(true);
-        setLegacyJobSavedItems((current) => current.filter((item) => item.id !== normalizedId));
-        return;
-      } finally {
-        jobMutationIds.current.delete(normalizedId);
-      }
+      await mutateJobBookmark(normalizedId, "DELETE", "求人保存の解除に失敗しました");
+      return;
     }
     setCampaignSavedItems((current) => current.filter((item) => !(item.type === type && item.id === normalizedId)));
-  }, [refreshJobBookmarks, syncing]);
+  }, [mutateJobBookmark]);
 
   const value = useMemo(
     () => ({ savedItems, jobBookmarks: visibleJobBookmarks, hydrated, syncing, error, isSaved, toggleSaved, removeSaved, refreshJobBookmarks }),

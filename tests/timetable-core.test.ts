@@ -3,7 +3,6 @@ import test from "node:test";
 import {
   buildTimetableGrid,
   mapTimetableClass,
-  readSchedule,
   sortTimetableClasses,
   type SyllabusClassRow,
 } from "../lib/timetable-core";
@@ -28,25 +27,7 @@ function row(overrides: Partial<SyllabusClassRow> = {}): SyllabusClassRow {
   };
 }
 
-test("readSchedule accepts valid day and period values", () => {
-  assert.deepEqual(readSchedule({ day: "月", period: 1, starts_at: "08:40", ends_at: "10:10" }), {
-    day: "月",
-    period: 1,
-    startsAt: "08:40",
-    endsAt: "10:10",
-  });
-  assert.equal(readSchedule({ weekday: "火", period: 2 })?.day, "火");
-});
-
-test("readSchedule rejects malformed schedules", () => {
-  assert.equal(readSchedule(null), null);
-  assert.equal(readSchedule([]), null);
-  assert.equal(readSchedule({ day: "日", period: 1 }), null);
-  assert.equal(readSchedule({ day: "月", period: "1" }), null);
-  assert.equal(readSchedule({ day: "月", period: 0 }), null);
-});
-
-test("mapTimetableClass maps Supabase REST relation shape to DTO", () => {
+test("mapTimetableClass maps database relation shape to DTO", () => {
   assert.deepEqual(mapTimetableClass(row()), {
     id: "class-1",
     classKey: "hmu-2026-1-mon-1",
@@ -66,8 +47,16 @@ test("mapTimetableClass maps Supabase REST relation shape to DTO", () => {
   });
 });
 
+test("mapTimetableClass accepts legacy weekday schedules", () => {
+  assert.equal(mapTimetableClass(row({ schedule: { weekday: "火", period: 2 } }))?.day, "火");
+});
+
 test("mapTimetableClass drops rows without a usable schedule", () => {
+  assert.equal(mapTimetableClass(row({ schedule: null })), null);
+  assert.equal(mapTimetableClass(row({ schedule: [] })), null);
+  assert.equal(mapTimetableClass(row({ schedule: { day: "日", period: 1 } })), null);
   assert.equal(mapTimetableClass(row({ schedule: { day: "月", period: "1" } })), null);
+  assert.equal(mapTimetableClass(row({ schedule: { day: "月", period: 0 } })), null);
 });
 
 test("sortTimetableClasses orders classes by day, period, then title", () => {

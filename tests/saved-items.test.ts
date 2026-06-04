@@ -1,23 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobBookmarksToSavedEntries, readCampaignSavedEntries, readLegacyJobSavedEntries, readSavedEntries } from "../lib/saved-items";
+import { jobBookmarksToSavedEntries, readCampaignSavedEntries, readLegacyJobSavedEntries } from "../lib/saved-items";
 import type { BookmarkDto } from "../lib/job-dto";
-
-test("readSavedEntries keeps valid campaign and legacy job entries", () => {
-  assert.deepEqual(
-    readSavedEntries([
-      { type: "campaign", id: "campaign-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: 123, savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "school", id: "school-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      null,
-    ]),
-    [
-      { type: "campaign", id: "campaign-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" },
-    ],
-  );
-});
 
 test("readCampaignSavedEntries keeps campaign local storage entries only", () => {
   assert.deepEqual(

@@ -1,135 +1,192 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, User } from "lucide-react";
 import { toast } from "sonner";
-import { parseProfileOptionsResponse, type ProfileOptionsDto } from "@/lib/auth/types";
-import { useAuth } from "@/components/AuthContext";
+import {
+  profileClubOptions,
+  profileGenderOptions,
+  profileGradeOptions,
+  profileSpecialtyOptions,
+} from "@/lib/data";
 
-type ProfileForm = {
+type UserProfile = {
   gender: string;
-  graduationYear: number | null;
-  universityId: string;
-  clubIds: string[];
-  desiredSpecialtyId: string | null;
+  grade: string;
+  university: string;
+  club: string;
+  specialty: string;
 };
 
+/**
+ * プロフィール編集ページ
+ * - Hugmeid mock の ProfileEdit.tsx 準拠:
+ *   1) bg-[#FFF9FA] + 上部 sticky ヘッダー
+ *   2) 各セクション(性別/学年/大学/部活/希望診療科) を白い rounded-xl カードで分離
+ *   3) 選択肢ボタンは active 時 orange-500 + shadow-md
+ * - 認証設計書: 編集後の値は Supabase users テーブルに PATCH で更新する想定。
+ */
 export default function ProfileEditPage() {
   const router = useRouter();
-  const { me, refreshMe } = useAuth();
-  const [options, setOptions] = useState<ProfileOptionsDto | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [profile, setProfile] = useState<ProfileForm>({
+  const [profile, setProfile] = useState<UserProfile>({
     gender: "",
-    graduationYear: null,
-    universityId: "",
-    clubIds: [],
-    desiredSpecialtyId: null,
+    grade: "",
+    university: "",
+    club: "",
+    specialty: "",
   });
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    void fetch("/api/profile/options")
-      .then((response) => response.json() as Promise<unknown>)
-      .then((data) => {
-        const item = parseProfileOptionsResponse(data);
-        if (item) setOptions(item);
-      });
+    setMounted(true);
+    try {
+      const saved = localStorage.getItem("userProfile");
+      if (saved) setProfile(JSON.parse(saved));
+    } catch {
+      // ignore
+    }
   }, []);
 
-  useEffect(() => {
-    if (!me) return;
-    setProfile({
-      gender: me.gender ?? "",
-      graduationYear: me.graduationYear,
-      universityId: me.university?.id ?? "",
-      clubIds: me.clubs.map((club) => club.id),
-      desiredSpecialtyId: me.desiredSpecialty?.id ?? null,
-    });
-  }, [me]);
-
-  const handleSave = async () => {
-    setSaving(true);
+  const handleSave = () => {
     try {
-      const response = await fetch("/api/me/profile", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          gender: profile.gender || null,
-          universityId: profile.universityId,
-          graduationYear: profile.graduationYear,
-          clubIds: profile.clubIds,
-          desiredSpecialtyId: profile.desiredSpecialtyId,
-          consentMarketing: Boolean(me?.consentMarketingAt),
-          pushEnabled: me?.pushEnabled ?? false,
-        }),
-      });
-      if (!response.ok) throw new Error("プロフィール更新に失敗しました");
-      await refreshMe();
-      toast.success("プロフィールを更新しました");
-      router.push("/profile");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "プロフィール更新に失敗しました");
-    } finally {
-      setSaving(false);
+      localStorage.setItem("userProfile", JSON.stringify(profile));
+    } catch {
+      // ignore
     }
+    toast.success("プロフィールを更新しました");
+    router.push("/profile");
   };
 
-  if (!options) {
-    return <div className="min-h-screen bg-[#FFF9FA]" />;
-  }
+  const updateField = (field: keyof UserProfile, value: string) => {
+    setProfile((prev) => ({ ...prev, [field]: value }));
+  };
+
+  if (!mounted) return <div className="min-h-screen bg-[#FFF9FA]" />;
 
   return (
     <div className="min-h-screen bg-[#FFF9FA] pb-20">
       <div className="w-full max-w-lg mx-auto">
-        <div className="sticky top-[110px] z-30 bg-white border-b border-pink-100 px-4 py-4 flex items-center gap-3 shadow-sm">
-          <button onClick={() => router.push("/profile")} className="text-gray-600 hover:text-pink-500"><ArrowLeft size={24} /></button>
-          <h1 className="text-lg font-bold text-gray-800 flex-1">プロフィール編集</h1>
-          <button onClick={handleSave} disabled={saving || !profile.universityId || !profile.graduationYear} className="flex items-center gap-1.5 bg-pink-500 disabled:bg-gray-300 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-pink-600 active:scale-95 transition-all"><Save size={16} /> {saving ? "保存中" : "保存"}</button>
+        {/* ヘッダー */}
+        <div className="sticky top-0 z-30 bg-white border-b border-orange-100 px-4 py-4 flex items-center gap-3 shadow-sm">
+          <button
+            onClick={() => router.push("/profile")}
+            className="text-gray-600 hover:text-orange-500"
+            aria-label="戻る"
+          >
+            <ArrowLeft size={24} />
+          </button>
+          <h1 className="text-lg font-bold text-gray-800 flex-1 flex items-center gap-2">
+            <User size={18} className="text-orange-500" />
+            プロフィール編集
+          </h1>
+          <button
+            onClick={handleSave}
+            className="flex items-center gap-1.5 bg-orange-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-orange-600 active:scale-95 transition-all"
+          >
+            <Save size={16} /> 保存
+          </button>
         </div>
-        <div className="p-4 space-y-6 animate-fade-in">
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-pink-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">性別</label>
+
+        <div className="p-4 space-y-4 animate-fade-in">
+          <Section label="性別">
             <div className="grid grid-cols-2 gap-2">
-              {options.genders.map((opt) => (
-                <button key={opt} onClick={() => setProfile((prev) => ({ ...prev, gender: opt }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.gender === opt ? "bg-pink-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-pink-50 border border-gray-100"}`}>{opt}</button>
+              {profileGenderOptions.map((opt) => (
+                <ChipButton
+                  key={opt}
+                  active={profile.gender === opt}
+                  onClick={() => updateField("gender", opt)}
+                >
+                  {opt}
+                </ChipButton>
               ))}
             </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-pink-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">卒業年度</label>
+          </Section>
+
+          <Section label="学年">
+            <div className="grid grid-cols-3 gap-2">
+              {profileGradeOptions.map((opt) => (
+                <ChipButton
+                  key={opt}
+                  active={profile.grade === opt}
+                  onClick={() => updateField("grade", opt)}
+                >
+                  {opt}
+                </ChipButton>
+              ))}
+            </div>
+          </Section>
+
+          <Section label="大学名">
+            <input
+              value={profile.university}
+              onChange={(e) => updateField("university", e.target.value)}
+              placeholder="大学名を入力"
+              className="w-full py-3 px-4 rounded-lg border border-gray-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500"
+            />
+          </Section>
+
+          <Section label="部活・サークル（任意）">
             <div className="grid grid-cols-2 gap-2">
-              {options.graduationYears.map((year) => (
-                <button key={year} onClick={() => setProfile((prev) => ({ ...prev, graduationYear: year }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.graduationYear === year ? "bg-pink-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-pink-50 border border-gray-100"}`}>{year}年卒</button>
+              {profileClubOptions.map((opt) => (
+                <ChipButton
+                  key={opt}
+                  active={profile.club === opt}
+                  onClick={() => updateField("club", opt)}
+                >
+                  {opt}
+                </ChipButton>
               ))}
             </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-pink-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">大学名</label>
-            <div className="grid grid-cols-1 gap-2">
-              {options.universities.map((university) => (
-                <button key={university.id} onClick={() => setProfile((prev) => ({ ...prev, universityId: university.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium text-left transition-all ${profile.universityId === university.id ? "bg-pink-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-pink-50 border border-gray-100"}`}>{university.name}</button>
-              ))}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-pink-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">部活・サークル（任意）</label>
+          </Section>
+
+          <Section label="希望診療科（任意）">
             <div className="grid grid-cols-2 gap-2">
-              {options.clubs.map((club) => (
-                <button key={club.id} onClick={() => setProfile((prev) => ({ ...prev, clubIds: prev.clubIds.includes(club.id) ? [] : [club.id] }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.clubIds.includes(club.id) ? "bg-pink-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-pink-50 border border-gray-100"}`}>{club.name}</button>
+              {profileSpecialtyOptions.map((opt) => (
+                <ChipButton
+                  key={opt}
+                  active={profile.specialty === opt}
+                  onClick={() => updateField("specialty", opt)}
+                >
+                  {opt}
+                </ChipButton>
               ))}
             </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-pink-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">希望診療科（任意）</label>
-            <div className="grid grid-cols-2 gap-2">
-              {options.specialties.map((specialty) => (
-                <button key={specialty.id} onClick={() => setProfile((prev) => ({ ...prev, desiredSpecialtyId: specialty.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.desiredSpecialtyId === specialty.id ? "bg-pink-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-pink-50 border border-gray-100"}`}>{specialty.name}</button>
-              ))}
-            </div>
-          </div>
+          </Section>
         </div>
       </div>
     </div>
+  );
+}
+
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
+      <label className="text-xs font-bold text-gray-500 mb-3 block">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function ChipButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${
+        active
+          ? "bg-orange-500 text-white shadow-md"
+          : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

@@ -2,13 +2,11 @@ import { NextResponse } from "next/server";
 import { LineTokenVerifyError, verifyLineIdToken } from "@/lib/auth/line";
 import { LoginUserRejectedError } from "@/lib/auth/line-session";
 import { clearSessionCookie, setSessionCookie, SessionError } from "@/lib/auth/session";
+import { rejectRateLimitedRequest } from "@/lib/security/rate-limit";
+import { readJsonRequestBody, rejectCrossSiteRequest } from "@/lib/security/request";
 import { upsertUserByLineUid } from "@/lib/users";
 
 export const dynamic = "force-dynamic";
-
-function canUseDevMockAuth() {
-  return process.env.NODE_ENV !== "production" && process.env.HUGMEID_DEV_MOCK_AUTH === "true";
-}
 
 function logLineVerifyFailure(error: LineTokenVerifyError) {
   if (error.upstreamStatus || error.lineRequestId) {
@@ -35,12 +33,14 @@ function lineVerifyClientCode(error: LineTokenVerifyError) {
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: { code: "validation_error", message: "Invalid JSON body" } }, { status: 400 });
-  }
+  const crossSiteResponse = rejectCrossSiteRequest(request);
+  if (crossSiteResponse) return crossSiteResponse;
+  const rateLimitResponse = rejectRateLimitedRequest(request, { namespace: "line-session", limit: 10, windowMs: 60_000 });
+  if (rateLimitResponse) return rateLimitResponse;
+
+  const jsonBody = await readJsonRequestBody(request);
+  if (!jsonBody.ok) return jsonBody.response;
+  const body = jsonBody.body;
 
   const idToken = body && typeof body === "object" ? (body as { idToken?: unknown }).idToken : null;
   if (typeof idToken !== "string" || !idToken) {
@@ -48,10 +48,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const lineUid =
-      canUseDevMockAuth() && idToken === "__HUGMEID_DEV_MOCK_ID_TOKEN__"
-        ? "dev-line-uid"
-        : (await verifyLineIdToken({ idToken })).lineUid;
+    const lineUid = (await verifyLineIdToken({ idToken })).lineUid;
     const me = await upsertUserByLineUid(lineUid);
     await setSessionCookie({ userId: me.id });
     return NextResponse.json({ ok: true, item: me });
@@ -83,7 +80,10 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  const crossSiteResponse = rejectCrossSiteRequest(request);
+  if (crossSiteResponse) return crossSiteResponse;
+
   await clearSessionCookie();
   return NextResponse.json({ ok: true });
 }

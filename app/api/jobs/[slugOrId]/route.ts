@@ -1,26 +1,18 @@
-import { NextResponse } from "next/server";
-import { getJobBySlugOrId } from "@/lib/jobs";
-import { SupabaseConfigError } from "@/lib/supabase/rest";
+import { notFoundResult } from "@/lib/api-results";
+import { publicCachedJsonRoute } from "@/lib/next-json-route";
+import { getCachedJobBySlugOrId } from "@/lib/public-cache";
 
 export const dynamic = "force-dynamic";
+const PUBLIC_JOB_DETAIL_CACHE_CONTROL = "public, max-age=30, stale-while-revalidate=300";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slugOrId: string }> }) {
   const { slugOrId } = await params;
-  try {
-    const item = await getJobBySlugOrId(slugOrId);
-    if (!item) {
-      return NextResponse.json(
-        { ok: false, error: { code: "not_found", message: "求人が見つかりません" } },
-        { status: 404 },
-      );
-    }
-
-    return NextResponse.json({ ok: true, item });
-  } catch (error) {
-    const status = error instanceof SupabaseConfigError ? 503 : 500;
-    return NextResponse.json(
-      { ok: false, error: { code: "job_fetch_failed", message: "求人の取得に失敗しました" } },
-      { status },
-    );
-  }
+  return publicCachedJsonRoute(
+    { code: "job_fetch_failed", message: "求人の取得に失敗しました" },
+    PUBLIC_JOB_DETAIL_CACHE_CONTROL,
+    async () => {
+      const item = await getCachedJobBySlugOrId(slugOrId);
+      return item ? { body: { ok: true, item } } : notFoundResult("求人が見つかりません");
+    },
+  );
 }

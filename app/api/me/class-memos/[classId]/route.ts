@@ -1,8 +1,6 @@
-import { NextResponse } from "next/server";
-import { readSessionFromCookies } from "@/lib/auth/session";
 import { getClassMemoForSession, putClassMemoForSession } from "@/lib/class-detail";
 import { getClassMemoJson, putClassMemoJson } from "@/lib/class-detail-route-handlers";
-import { SupabaseConfigError } from "@/lib/supabase/rest";
+import { guardedSessionJsonBodyRoute, sessionJsonRoute } from "@/lib/next-json-route";
 
 export const dynamic = "force-dynamic";
 
@@ -12,27 +10,17 @@ type RouteContext = {
 
 export async function GET(_request: Request, { params }: RouteContext) {
   const { classId } = await params;
-  const session = await readSessionFromCookies();
-  if (!session) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Login is required" } }, { status: 401 });
-  try {
-    const result = await getClassMemoJson({ readSession: async () => session, getMemo: getClassMemoForSession }, classId);
-    return NextResponse.json(result.body, { status: result.status });
-  } catch (error) {
-    const status = error instanceof SupabaseConfigError ? 503 : 500;
-    return NextResponse.json({ ok: false, error: { code: "class_memo_fetch_failed", message: "Failed to fetch class memo" } }, { status });
-  }
+  return sessionJsonRoute(
+    { code: "class_memo_fetch_failed", message: "Failed to fetch class memo" },
+    (session) => getClassMemoJson({ getMemo: getClassMemoForSession }, session, classId),
+  );
 }
 
 export async function PUT(request: Request, { params }: RouteContext) {
   const { classId } = await params;
-  const session = await readSessionFromCookies();
-  if (!session) return NextResponse.json({ ok: false, error: { code: "unauthorized", message: "Login is required" } }, { status: 401 });
-  try {
-    const body = await request.json().catch(() => null);
-    const result = await putClassMemoJson({ readSession: async () => session, putMemo: putClassMemoForSession }, classId, body);
-    return NextResponse.json(result.body, { status: result.status });
-  } catch (error) {
-    const status = error instanceof SupabaseConfigError ? 503 : 500;
-    return NextResponse.json({ ok: false, error: { code: "class_memo_save_failed", message: "Failed to save class memo" } }, { status });
-  }
+  return guardedSessionJsonBodyRoute(
+    request,
+    { code: "class_memo_save_failed", message: "Failed to save class memo" },
+    (session, body) => putClassMemoJson({ putMemo: putClassMemoForSession }, session, classId, body),
+  );
 }

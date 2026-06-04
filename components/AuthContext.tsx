@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MeDto } from "@/lib/auth/types";
+import { readRequiredApiJson } from "@/lib/api-client";
 import { getLiffIdToken, initLiff, loginWithLiff, logoutFromLiff, type LiffState } from "@/lib/liff/client";
 
 type AuthContextType = {
@@ -9,7 +10,7 @@ type AuthContextType = {
   openLoginModal: () => void;
   closeLoginModal: () => void;
   isLoginModalOpen: boolean;
-  login: () => Promise<void>;
+  login: () => Promise<"authenticated" | "redirecting">;
   logout: () => Promise<void>;
   hydrated: boolean;
   initializing: boolean;
@@ -21,16 +22,14 @@ type AuthContextType = {
   refreshMe: () => Promise<void>;
 };
 
-type ApiMeResponse = { ok: true; item: MeDto } | { ok: false; error: { code: string; message: string } };
+type ApiMeSuccess = { ok: true; item: MeDto };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 async function fetchMe() {
   const response = await fetch("/api/me", { cache: "no-store" });
   if (response.status === 401) return null;
-  if (!response.ok) throw new Error("プロフィールの取得に失敗しました");
-  const data = (await response.json()) as ApiMeResponse;
-  if (!data.ok) throw new Error(data.error.message);
+  const data = await readRequiredApiJson<ApiMeSuccess>(response, "プロフィールの取得に失敗しました");
   return data.item;
 }
 
@@ -40,11 +39,14 @@ async function createLineSession(idToken: string) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ idToken }),
   });
-  const data = (await response.json()) as ApiMeResponse;
-  if (!response.ok || !data.ok) {
-    throw new Error(data.ok ? "LINEセッションの作成に失敗しました" : data.error.message);
-  }
+  const data = await readRequiredApiJson<ApiMeSuccess>(response, "LINEセッションの作成に失敗しました");
   return data.item;
+}
+
+function loginErrorMessage(caught: unknown) {
+  if (!(caught instanceof Error)) return "LINEログインを開始できませんでした";
+  if (caught.message === "Failed to fetch") return "LINEログインの初期化に失敗しました。通信状態を確認して、もう一度お試しください。";
+  return caught.message;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -68,28 +70,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async () => {
     setError(null);
-    const state = await initLiff();
-    setLiffState(state);
+    try {
+      const state = await initLiff();
+      setLiffState(state);
 
-    if (state.isConfigured) {
-      if (!state.isLoggedIn) {
-        await loginWithLiff();
-        return;
+      if (state.isConfigured) {
+        if (!state.isLoggedIn) {
+          setError("LINEログイン画面を開いています。画面が変わらない場合は、LINE内で開き直してください。");
+          await loginWithLiff();
+          return "redirecting";
+        }
+        const idToken = await getLiffIdToken();
+        if (!idToken) throw new Error("LINE ID token を取得できませんでした");
+        setMe(await createLineSession(idToken));
+        setIsLoginModalOpen(false);
+        return "authenticated";
       }
-      const idToken = await getLiffIdToken();
-      if (!idToken) throw new Error("LINE ID token を取得できませんでした");
-      setMe(await createLineSession(idToken));
-      setIsLoginModalOpen(false);
-      return;
-    }
 
-    if (process.env.NODE_ENV !== "production") {
-      setMe(await createLineSession("__HUGMEID_DEV_MOCK_ID_TOKEN__"));
-      setIsLoginModalOpen(false);
-      return;
+      throw new Error("LIFF ID が設定されていません。");
+    } catch (caught) {
+      const message = loginErrorMessage(caught);
+      setError(message);
+      throw new Error(message);
     }
-
-    throw new Error("LIFF ID が設定されていません。");
   }, []);
 
   const logout = useCallback(async () => {
