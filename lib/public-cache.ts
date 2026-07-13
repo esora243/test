@@ -1,7 +1,9 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
-import { getJobBySlugOrId, listJobs } from "@/lib/jobs";
+import { getActivityBySlug, listActivities } from "@/lib/activities";
+import { getContentBySlug, listContents } from "@/lib/contents";
+import { getJobBySlug, listJobs } from "@/lib/jobs";
 import { listTimetableClasses } from "@/lib/timetable";
 import { getProfileOptions } from "@/lib/users";
 
@@ -10,12 +12,40 @@ export const listCachedJobs = unstable_cache(async () => listJobs(), ["public-jo
   tags: ["jobs"],
 });
 
-export const getCachedJobBySlugOrId = unstable_cache(
-  async (slugOrId: string) => getJobBySlugOrId(slugOrId),
+export const getCachedJobBySlug = unstable_cache(
+  async (slug: string) => getJobBySlug(slug),
   ["public-job-detail-v1"],
   {
     revalidate: 300,
     tags: ["jobs"],
+  },
+);
+
+export const listCachedActivities = unstable_cache(async () => listActivities(), ["public-activities-v1"], {
+  revalidate: 30,
+  tags: ["activities"],
+});
+
+export const getCachedActivityBySlug = unstable_cache(
+  async (slug: string) => getActivityBySlug(slug),
+  ["public-activity-detail-v1"],
+  {
+    revalidate: 300,
+    tags: ["activities"],
+  },
+);
+
+export const listCachedContents = unstable_cache(async () => listContents(), ["public-contents-v1"], {
+  revalidate: 30,
+  tags: ["contents"],
+});
+
+export const getCachedContentBySlug = unstable_cache(
+  async (slug: string) => getContentBySlug(slug),
+  ["public-content-detail-v1"],
+  {
+    revalidate: 300,
+    tags: ["contents"],
   },
 );
 

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const imageRemotePatterns = (process.env.IMAGE_ALLOWED_REMOTE_HOSTS ?? "storage.googleapis.com")
+const imageRemotePatterns = (process.env.IMAGE_ALLOWED_REMOTE_HOSTS ?? "")
   .split(",")
   .map((hostname) => hostname.trim())
   .filter(Boolean)
@@ -42,6 +42,10 @@ const nextConfig = {
       },
       {
         source: "/api/syllabus/:path*",
+        headers: privateApiNoStoreHeaders,
+      },
+      {
+        source: "/api/admin/:path*",
         headers: privateApiNoStoreHeaders,
       },
     ];

@@ -101,23 +101,15 @@ export async function getLiffIdToken() {
   return liff.getIDToken();
 }
 
-export async function shareCurrentPage() {
+export async function getLineFriendship() {
   const liff = await initializeLiffSdk();
-  if (!liff.isApiAvailable("shareTargetPicker")) return false;
-  await liff.shareTargetPicker([
-    {
-      type: "text",
-      text: `${document.title}\n${window.location.href}`,
-    },
-  ]);
-  return true;
+  if (!liff.isLoggedIn() || typeof liff.getFriendship !== "function") return null;
+  return (await liff.getFriendship()).friendFlag;
 }
 
-export async function closeLiffWindow() {
+export async function requestLineFriendship() {
   const liff = await initializeLiffSdk();
-  if (liff.isInClient()) {
-    liff.closeWindow();
-    return true;
-  }
-  return false;
+  if (!liff.isLoggedIn() || typeof liff.requestFriendship !== "function") return false;
+  await liff.requestFriendship();
+  return true;
 }

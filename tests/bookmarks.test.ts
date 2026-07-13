@@ -43,12 +43,22 @@ test("bookmark SQL stays scoped to active users and active published job bookmar
 
   assert.match(bookmarks, /deactivated_at is null/);
   assert.match(bookmarks, /b\.user_id = \$1/);
-  assert.match(bookmarks, /b\.content_type = 'job'/);
+  assert.match(bookmarks, /from job_bookmarks b/);
   assert.match(bookmarks, /j\.is_active = true/);
-  assert.match(bookmarks, /j\.published_at is null or j\.published_at <= now\(\)/);
+  assert.match(bookmarks, /j\.published_at is not null/);
+  assert.match(bookmarks, /j\.published_at <= now\(\)/);
+  assert.match(bookmarks, /from activity_bookmarks b/);
+  assert.match(bookmarks, /a\.is_active = true/);
+  assert.match(bookmarks, /a\.published_at is not null/);
+  assert.match(bookmarks, /a\.published_at <= now\(\)/);
+  assert.match(bookmarks, /from content_bookmarks b/);
+  assert.match(bookmarks, /c\.is_active = true/);
+  assert.match(bookmarks, /c\.published_at is not null/);
+  assert.match(bookmarks, /c\.published_at <= now\(\)/);
   assert.match(jobs, /where j\.id = \$1/);
   assert.match(jobs, /and j\.is_active = true/);
-  assert.match(jobs, /and \(j\.published_at is null or j\.published_at <= now\(\)\)/);
+  assert.match(jobs, /and j\.published_at is not null/);
+  assert.match(jobs, /and j\.published_at <= now\(\)/);
   assert.match(jobs, /normalizeExternalHttpsUrl\(row\.apply_url\)/);
 });
 
@@ -57,11 +67,11 @@ test("bookmark delete does not require the job to remain publicly bookmarkable",
   const deleteFunction = implementation.match(/export async function deleteJobBookmarkForSession[\s\S]*?\n}/)?.[0] ?? "";
 
   assert.doesNotMatch(deleteFunction, /getActivePublishedJob/);
-  assert.match(deleteFunction, /delete from bookmarks/);
-  assert.match(deleteFunction, /content_type = 'job'/);
+  assert.match(deleteFunction, /delete from job_bookmarks/);
+  assert.doesNotMatch(deleteFunction, /content_type/);
 });
 
-test("bookmark rows map to saved job DTOs without campaign sync", () => {
+test("bookmark rows map to saved job DTOs", () => {
   const dto = mapBookmarkRowToDto({ id: "bookmark-1", created_at: "2026-05-10T00:00:00.000Z", jobs: jobRow() });
 
   assert.deepEqual(dto, {
@@ -92,11 +102,16 @@ test("bookmark rows map to saved job DTOs without campaign sync", () => {
 test("bookmark routes require a session before personal data access", () => {
   const listRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/route.ts"), "utf8");
   const itemRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/jobs/[jobId]/route.ts"), "utf8");
+  const activityRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/activities/[activityId]/route.ts"), "utf8");
+  const contentRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/contents/[contentId]/route.ts"), "utf8");
   const routeHelper = readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
   const resultHelper = readFileSync(join(process.cwd(), "lib/api-results.ts"), "utf8");
 
   assert.match(listRoute, /sessionJsonRoute/);
+  assert.match(listRoute, /listBookmarksForSession/);
   assert.match(itemRoute, /guardedSessionJsonRoute/);
+  assert.match(activityRoute, /guardedSessionJsonRoute/);
+  assert.match(contentRoute, /guardedSessionJsonRoute/);
   assert.match(routeHelper, /readSessionFromCookies/);
   assert.match(routeHelper, /withRequiredSession/);
   assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);

@@ -1,36 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobBookmarksToSavedEntries, readCampaignSavedEntries, readLegacyJobSavedEntries } from "../lib/saved-items";
-import type { BookmarkDto } from "../lib/job-dto";
+import { savedItemEntityId, type SavedItemDto } from "../lib/saved-items";
 
-test("readCampaignSavedEntries keeps campaign local storage entries only", () => {
-  assert.deepEqual(
-    readCampaignSavedEntries([
-      { type: "campaign", id: "campaign-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "campaign", id: 123, savedAt: "2026-05-10T00:00:00.000Z" },
-      null,
-    ]),
-    [{ type: "campaign", id: "campaign-1", savedAt: "2026-05-10T00:00:00.000Z" }],
-  );
-});
-
-test("readLegacyJobSavedEntries keeps legacy local job entries only", () => {
-  assert.deepEqual(
-    readLegacyJobSavedEntries([
-      { type: "campaign", id: "campaign-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" },
-      { type: "job", id: 123, savedAt: "2026-05-10T00:00:00.000Z" },
-      null,
-    ]),
-    [{ type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" }],
-  );
-});
-
-test("jobBookmarksToSavedEntries maps server bookmarks into save-state entries", () => {
-  const bookmarks: BookmarkDto[] = [
+test("saved item lookup covers account-backed jobs, activities, and contents", () => {
+  const items: SavedItemDto[] = [
     {
-      id: "bookmark-1",
+      id: "job-bookmark-1",
       type: "job",
       savedAt: "2026-05-10T00:00:00.000Z",
       job: {
@@ -52,9 +27,45 @@ test("jobBookmarksToSavedEntries maps server bookmarks into save-state entries",
         isSaved: true,
       },
     },
+    {
+      id: "activity-bookmark-1",
+      type: "activity",
+      savedAt: "2026-05-10T00:00:00.000Z",
+      activity: {
+        id: "activity-1",
+        slug: "sample-activity",
+        kind: { code: "event", name: "イベント" },
+        title: "Sample Activity",
+        hostName: "Sample Host",
+        summary: "Summary",
+        actionType: "signup",
+        targetAudience: "医学部生",
+        location: "浜松市",
+        startsAt: null,
+        endsAt: null,
+        deadlineAt: null,
+        capacityDisplay: null,
+        publishedAt: "2026-05-01T00:00:00.000Z",
+        isSaved: true,
+      },
+    },
+    {
+      id: "content-bookmark-1",
+      type: "content",
+      savedAt: "2026-05-10T00:00:00.000Z",
+      content: {
+        id: "content-1",
+        slug: "sample-content",
+        type: "guide",
+        category: { code: "guide", name: "ガイド" },
+        title: "Sample Content",
+        dek: "Dek",
+        heroImageUrl: null,
+        publishedAt: "2026-05-01T00:00:00.000Z",
+        isSaved: true,
+      },
+    },
   ];
 
-  assert.deepEqual(jobBookmarksToSavedEntries(bookmarks), [
-    { type: "job", id: "job-1", savedAt: "2026-05-10T00:00:00.000Z" },
-  ]);
+  assert.deepEqual(items.map((item) => `${item.type}:${savedItemEntityId(item)}`), ["job:job-1", "activity:activity-1", "content:content-1"]);
 });

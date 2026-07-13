@@ -1,23 +1,12 @@
+import type { ActivityBookmarkDto } from "./activity-dto";
+import type { ContentBookmarkDto } from "./content-dto";
 import type { BookmarkDto } from "./job-dto";
-import type { SavedEntry } from "./types";
 
-function readSavedEntries(value: unknown): SavedEntry[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((item): item is SavedEntry => {
-    if (!item || typeof item !== "object") return false;
-    const entry = item as Partial<SavedEntry>;
-    return (entry.type === "campaign" || entry.type === "job") && typeof entry.id === "string" && typeof entry.savedAt === "string";
-  });
-}
+export type SavedItemDto = BookmarkDto | ActivityBookmarkDto | ContentBookmarkDto;
+export type SavedItemType = SavedItemDto["type"];
 
-export function readCampaignSavedEntries(value: unknown): SavedEntry[] {
-  return readSavedEntries(value).filter((entry) => entry.type === "campaign");
-}
-
-export function readLegacyJobSavedEntries(value: unknown): SavedEntry[] {
-  return readSavedEntries(value).filter((entry) => entry.type === "job");
-}
-
-export function jobBookmarksToSavedEntries(bookmarks: BookmarkDto[]): SavedEntry[] {
-  return bookmarks.map((bookmark) => ({ type: "job", id: bookmark.job.id, savedAt: bookmark.savedAt }));
+export function savedItemEntityId(item: SavedItemDto) {
+  if (item.type === "job") return item.job.id;
+  if (item.type === "activity") return item.activity.id;
+  return item.content.id;
 }

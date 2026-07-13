@@ -9,6 +9,7 @@ const migration = (name: string) => readFileSync(join(process.cwd(), "cloudsql/m
 const migrationNames = () => readdirSync(join(process.cwd(), "cloudsql/migrations")).filter((name) => name.endsWith(".sql"));
 const seed = () =>
   readFileSync(join(process.cwd(), "cloudsql/seeds/20260524000000_minimal_lookup_seed.sql"), "utf8");
+const opsScript = (name: string) => readFileSync(join(process.cwd(), "cloudsql/ops", name), "utf8");
 
 test("Cloud SQL schema covers app-owned runtime tables without external policy dependencies", () => {
   const sql = schema();
@@ -90,6 +91,58 @@ test("Cloud SQL security hardening has an idempotent forward migration for exist
   assert.match(sql, /grant select, insert, update on users to hugmeid_app/);
 });
 
+test("IA backend rebuild migration adds first-class activities, contents, bookmarks, and inquiries", () => {
+  const names = migrationNames();
+  assert.ok(names.includes("20260701000000_ia_backend_rebuild.sql"));
+  assert.deepEqual(names, [...names].sort(), "migrations must run in filename order");
+
+  const sql = migration("20260701000000_ia_backend_rebuild.sql");
+
+  for (const table of [
+    "activity_kinds",
+    "activities",
+    "content_categories",
+    "contents",
+    "job_bookmarks",
+    "activity_bookmarks",
+    "content_bookmarks",
+    "inquiries",
+  ]) {
+    assert.match(sql, new RegExp(`create table if not exists ${table}`));
+  }
+  assert.match(sql, /action_url is null or action_url ~\* '\^https:\/\//);
+  assert.match(sql, /source_url is null or source_url ~\* '\^https:\/\//);
+  assert.match(sql, /unique \(user_id, job_id\)/);
+  assert.match(sql, /unique \(user_id, activity_id\)/);
+  assert.match(sql, /unique \(user_id, content_id\)/);
+  assert.match(sql, /grant select on activities, contents to hugmeid_app/);
+  assert.match(sql, /grant select, insert, delete on job_bookmarks, activity_bookmarks, content_bookmarks to hugmeid_app/);
+  assert.match(sql, /grant select, insert, update on inquiries to hugmeid_app/);
+  assert.doesNotMatch(sql, /hugmeid_staging_app/);
+
+  const stagingGrants = opsScript("20260701_grant_staging_schema_create.sql");
+  assert.match(stagingGrants, /grant create on schema public to hugmeid_staging_app/);
+  assert.match(stagingGrants, /grant select on activities, contents to hugmeid_staging_app/);
+  assert.match(stagingGrants, /grant select, insert, delete on job_bookmarks, activity_bookmarks, content_bookmarks to hugmeid_staging_app/);
+  assert.match(stagingGrants, /grant select, insert, update on inquiries to hugmeid_staging_app/);
+});
+
+test("content attribution removal migration drops the unused source model", () => {
+  const sql = migration("20260711000000_remove_content_attribution.sql");
+
+  for (const column of ["author_or_source", "source_name", "source_url", "source_last_modified_at", "synced_at"]) {
+    assert.match(sql, new RegExp(`drop column ${column}`));
+  }
+});
+
+test("admin member list removal migration preserves referenced identities", () => {
+  const sql = migration("20260711010000_admin_user_list_removal.sql");
+
+  assert.match(sql, /add column if not exists deleted_at timestamptz/);
+  assert.match(sql, /check \(deleted_at is null or is_active = false\)/);
+  assert.doesNotMatch(sql, /delete from admin_users/);
+});
+
 test("Cloud SQL lookup seed provides required selectable profile and job values", () => {
   const sql = seed();
 
@@ -102,4 +155,15 @@ test("Cloud SQL lookup seed provides required selectable profile and job values"
   assert.match(sql, /insert into specialties/);
   assert.match(sql, /insert into job_categories/);
   assert.match(sql, /insert into employment_types/);
+});
+
+test("content first publish marker migration is durable and backfilled", () => {
+  const names = migrationNames();
+  assert.ok(names.includes("20260708000000_content_first_published_at.sql"));
+  assert.deepEqual(names, [...names].sort(), "migrations must run in filename order");
+
+  const sql = migration("20260708000000_content_first_published_at.sql");
+  assert.match(sql, /alter table contents add column if not exists first_published_at timestamptz/);
+  assert.match(sql, /set first_published_at = published_at/);
+  assert.match(sql, /where first_published_at is null\s+and published_at is not null/);
 });

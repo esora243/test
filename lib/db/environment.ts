@@ -127,7 +127,3 @@ export function resolveDatabaseRuntimeEnvironment(env: NodeJS.ProcessEnv = proce
 
   return { deployEnv, databaseEnv: resolvedDatabaseEnv };
 }
-
-export function toPublicRuntimeEnvironment(error: DatabaseConfigError | DatabaseRuntimeEnvironment) {
-  return { deploy: error.deployEnv, database: error.databaseEnv };
-}

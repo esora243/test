@@ -59,10 +59,6 @@ export async function sessionJsonRoute(failure: RouteFailure, handler: JsonRoute
   );
 }
 
-export async function publicJsonRoute(failure: RouteFailure, handler: PublicJsonRouteHandler): Promise<Response> {
-  return runJsonRoute(async () => jsonResponse(await handler()), failure);
-}
-
 export async function publicCachedJsonRoute(
   failure: RouteFailure,
   cacheControl: string,

@@ -129,7 +129,8 @@ async function fetchActiveJobRows() {
     join job_categories jc on jc.id = j.job_category_id
     join employment_types et on et.id = j.employment_type_id
     where j.is_active = true
-      and (j.published_at is null or j.published_at <= now())
+      and j.published_at is not null
+      and j.published_at <= now()
     order by j.published_at desc nulls last
   `);
   return rows;
@@ -169,7 +170,8 @@ export async function getActiveJobRowById(jobId: string) {
       join employment_types et on et.id = j.employment_type_id
       where j.id = $1
         and j.is_active = true
-        and (j.published_at is null or j.published_at <= now())
+        and j.published_at is not null
+        and j.published_at <= now()
       limit 1
     `,
     [jobId],
@@ -182,9 +184,9 @@ export async function listJobs(filters: JobFilters = {}) {
   return filterJobListItems(rows.map((row) => mapJobListItem(row)), filters);
 }
 
-export async function getJobBySlugOrId(slugOrId: string) {
+export async function getJobBySlug(slug: string) {
   const rows = await fetchActiveJobRows();
-  const row = rows.find((item) => item.slug === slugOrId || item.id === slugOrId);
+  const row = rows.find((item) => item.slug === slug);
   return row ? mapJobDetail(row) : null;
 }
 

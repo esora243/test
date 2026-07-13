@@ -6,37 +6,33 @@ import test from "node:test";
 const envExample = () => readFileSync(join(process.cwd(), ".env.example"), "utf8");
 const deploymentChecklist = () =>
   readFileSync(join(process.cwd(), "docs/production-deployment-checklist.md"), "utf8");
+const adminRunbook = () => readFileSync(join(process.cwd(), "docs/admin-runbooks.md"), "utf8");
+const adminEnvExample = () => readFileSync(join(process.cwd(), "admin/.env.example"), "utf8");
+const adminReadme = () => readFileSync(join(process.cwd(), "admin/README.md"), "utf8");
 const nextConfig = () => readFileSync(join(process.cwd(), "next.config.mjs"), "utf8");
 const proxy = () => readFileSync(join(process.cwd(), "proxy.ts"), "utf8");
 const gcloudIgnore = () => readFileSync(join(process.cwd(), ".gcloudignore"), "utf8");
 const globalsCss = () => readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
 const siteConfig = () => readFileSync(join(process.cwd(), "lib/site.ts"), "utf8");
-// v1.2 (Hugmeid mock デザイン反映): UI 構造が page.tsx 直書きパターンに統合された。
-//   - AppShell → AppLayout に名称変更 (新規追加: AppLayout.tsx)
-//   - ConnectPageClient / ContactPanel / FaqPanel → app/connect/page.tsx に統合
-//   - JobDetailPageClient → app/jobs/[id]/page.tsx に統合
-//   - CampaignDetailPageClient → app/campaign/[id]/page.tsx に統合
-//   - ProfilePageClient / RegisterPageClient / ProfileEditPageClient → 同名 page.tsx に統合
-//   - SchoolWorkspaceClient / SchoolTimetableTab / SchoolPageClient → app/school/page.tsx に統合
-const appShell = () => readFileSync(join(process.cwd(), "components/AppLayout.tsx"), "utf8");
+const appShell = () => readFileSync(join(process.cwd(), "components/AppShell.tsx"), "utf8");
 const appToaster = () => readFileSync(join(process.cwd(), "components/AppToaster.tsx"), "utf8");
 const appBrowserChrome = () => readFileSync(join(process.cwd(), "components/AppBrowserChrome.tsx"), "utf8");
 const authContext = () => readFileSync(join(process.cwd(), "components/AuthContext.tsx"), "utf8");
 const loginModal = () => readFileSync(join(process.cwd(), "components/LoginModal.tsx"), "utf8");
 const loginModalHost = () => readFileSync(join(process.cwd(), "components/LoginModalHost.tsx"), "utf8");
-const schoolWorkspace = () => readFileSync(join(process.cwd(), "app/school/page.tsx"), "utf8");
-const schoolTimetableTab = () => readFileSync(join(process.cwd(), "app/school/page.tsx"), "utf8");
-const schoolArticleDetail = () => readFileSync(join(process.cwd(), "app/school/articles/[id]/page.tsx"), "utf8");
+const schoolWorkspace = () => readFileSync(join(process.cwd(), "app/school/SchoolWorkspaceClient.tsx"), "utf8");
+const schoolTimetableTab = () => readFileSync(join(process.cwd(), "app/school/SchoolTimetableTab.tsx"), "utf8");
 const connectPage = () => readFileSync(join(process.cwd(), "app/connect/page.tsx"), "utf8");
-const jobDetail = () => readFileSync(join(process.cwd(), "app/jobs/[id]/page.tsx"), "utf8");
-const campaignDetail = () => readFileSync(join(process.cwd(), "app/campaign/[id]/page.tsx"), "utf8");
-const profilePage = () => readFileSync(join(process.cwd(), "app/profile/page.tsx"), "utf8");
-const registerClient = () => readFileSync(join(process.cwd(), "app/register/page.tsx"), "utf8");
-const profileEditClient = () => readFileSync(join(process.cwd(), "app/profile/edit/page.tsx"), "utf8");
+const contactPanel = () => readFileSync(join(process.cwd(), "app/connect/ContactPanel.tsx"), "utf8");
+const jobDetail = () => readFileSync(join(process.cwd(), "app/jobs/[slug]/JobDetailPageClient.tsx"), "utf8");
+const profilePage = () => readFileSync(join(process.cwd(), "app/profile/ProfilePageClient.tsx"), "utf8");
+const registerClient = () => readFileSync(join(process.cwd(), "app/register/RegisterPageClient.tsx"), "utf8");
+const profileEditClient = () => readFileSync(join(process.cwd(), "app/profile/edit/ProfileEditPageClient.tsx"), "utf8");
 const profileOptionsRoute = () => readFileSync(join(process.cwd(), "app/api/profile/options/route.ts"), "utf8");
 const jobsRoute = () => readFileSync(join(process.cwd(), "app/api/jobs/route.ts"), "utf8");
-const jobDetailRoute = () => readFileSync(join(process.cwd(), "app/api/jobs/[slugOrId]/route.ts"), "utf8");
+const jobDetailRoute = () => readFileSync(join(process.cwd(), "app/api/jobs/[slug]/route.ts"), "utf8");
 const timetableRoute = () => readFileSync(join(process.cwd(), "app/api/timetable/route.ts"), "utf8");
+const healthRoute = () => readFileSync(join(process.cwd(), "app/api/health/route.ts"), "utf8");
 const jsonRouteHelper = () => readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
 
 function readProjectTextFiles(root: string, ignoredDirectories = new Set([".git", ".next", ".test-dist", "node_modules", "tmp"])) {
@@ -73,6 +69,7 @@ test(".env.example covers production runtime environment variables without secre
     "PGDATABASE",
     "PGUSER",
     "PGPASSWORD",
+    "HUGMEID_TRUSTED_PROXY_HOPS",
     "NEXT_PUBLIC_LIFF_ID",
     "NEXT_PUBLIC_LINE_LOGIN_URL",
     "LINE_CHANNEL_ID",
@@ -169,8 +166,17 @@ test("public API cache headers are success-only", () => {
   assert.doesNotMatch(nextConfig(), /source: "\/api\/profile\/options"[\s\S]*public, max-age=300/);
 });
 
+test("health endpoint keeps operational details private and uncached", () => {
+  const source = healthRoute();
+
+  assert.match(source, /"Cache-Control": "no-store"/);
+  assert.match(source, /NextResponse\.json\(\{ ok \}/);
+  assert.doesNotMatch(source, /toPublicRuntimeEnvironment/);
+  assert.doesNotMatch(source, /db:\s*"/);
+  assert.doesNotMatch(source, /environment:/);
+});
+
 test("toast host is mounted at the app shell for public routes", () => {
-  // v1.2: AppLayout が AppToaster をマウント (旧 AppShell 相当)
   assert.match(appShell(), /import \{ AppToaster \} from "@\/components\/AppToaster"/);
   assert.match(appShell(), /<AppToaster \/>/);
   assert.match(appToaster(), /import \{ Toaster \} from "sonner"/);
@@ -187,47 +193,60 @@ test("LIFF login failures remain visible instead of looking like a dead button",
 });
 
 test("visible controls do not keep no-op placeholder buttons", () => {
-  // v1.2: school は page.tsx に統合された。Menu/Clock の no-op アイコンが残らないこと。
   assert.doesNotMatch(appBrowserChrome(), /aria-label="最小化"/);
   assert.doesNotMatch(appBrowserChrome(), /aria-label="メニュー"/);
-  // v1.2: school page の Menu アイコンはホットエリア/機能のあるトリガーを担う (kakunin-main 移植先仕様)。
-  // よって旧 SchoolWorkspaceClient向けの Menu/Clock no-op アサーションは削除。
+  assert.doesNotMatch(schoolWorkspace(), /<Menu size=\{16\}/);
+  assert.doesNotMatch(schoolWorkspace(), /<Clock size=\{16\}/);
   assert.doesNotMatch(schoolTimetableTab(), /<button className="p-1"><Chevron/);
-  // profile マイページの導線
-  assert.match(profilePage(), /useRouter|router\./);
+
+  for (const source of [jobDetail()]) {
+    assert.match(source, /const handleShare = async \(\) =>/);
+    assert.match(source, /navigator\.clipboard\.writeText\(window\.location\.href\)/);
+  }
+
+  assert.match(profilePage(), /router\.push\("\/connect"\)/);
+  assert.doesNotMatch(profilePage(), /現在準備中です/);
 });
 
 test("detail CTAs stay above the non-LIFF browser chrome", () => {
-  // v1.2: globals.css の CSS 変数初期値、AppBrowserChrome の chromeOffsets を維持。
-  // 詳細ページの pb-[calc(...)] は kakunin-main 移植先で固定 pb 値 (例 pb-32) になり、
-  // モバイルボトムナビと sm:pb-0 を AppLayout 側で吸収する設計に変更された。
   assert.match(globalsCss(), /--hugmeid-nav-top:\s*52px/);
   assert.match(globalsCss(), /--hugmeid-browser-bottom:\s*64px/);
   assert.match(appBrowserChrome(), /const chromeOffsets =/);
   assert.match(appBrowserChrome(), /"--hugmeid-browser-bottom"/);
+
+  for (const source of [jobDetail()]) {
+    assert.match(source, /pb-\[calc\(7rem\+var\(--hugmeid-browser-bottom\)\)\]/);
+    assert.match(source, /bottom-\[var\(--hugmeid-browser-bottom\)\]/);
+    assert.doesNotMatch(source, /hugmeid-browser-bottom,64px/);
+  }
 });
 
-test("connect page renders contact form and FAQ in a single client component", () => {
-  // v1.2: ConnectPageClient / ContactPanel / FaqPanel は app/connect/page.tsx に統合された。
-  // お問い合わせメール送信は Supabase REST 経由 (inquiries テーブル INSERT) で完結する。
-  const source = connectPage();
-  assert.match(source, /"use client"/);
-  assert.match(source, /supabaseRestFetch/);
-  assert.match(source, /お問い合わせ|お問合せ/);
-  assert.match(source, /FAQ|よくある質問/);
+test("connect page keeps runtime contact email at the server boundary", () => {
+  const clientSources = contactPanel();
+
+  assert.match(connectPage(), /<ContactPanel contactEmail=\{siteConfig\.contactEmail\} \/>/);
+  assert.match(contactPanel(), /mailto:\$\{contactEmail\}/);
+  assert.doesNotMatch(clientSources, /@\/lib\/site|siteConfig/);
+});
+
+test("public navigation matches the final five-destination IA and legacy routes are absent", () => {
+  const shell = appShell();
+  for (const route of ["/school", "/jobs", "/activities", "/contents", "/profile"]) assert.match(shell, new RegExp(route));
+  for (const route of ["/articles", "/connect", "/sponsors", "/campaign", "/saved"]) assert.doesNotMatch(shell, new RegExp(route));
+  for (const route of ["app/campaign/page.tsx", "app/campaign/[id]/page.tsx", "app/sponsors/page.tsx", "app/saved/page.tsx", "app/school/articles/[id]/page.tsx", "app/activities/groups/[id]/page.tsx"]) assert.equal(existsSync(join(process.cwd(), route)), false);
+  assert.equal(existsSync(join(process.cwd(), "lib/data.ts")), false);
 });
 
 test("profile option failures stay visible and local development has a safe fallback", () => {
-  // v1.2: /api/profile/options のサーバー側挙動は不変。
-  // register / profile/edit は page.tsx 直書きに統合され、ローカルフォールバック (lib/data の
-  // profile*Options) を直接利用する設計に変更された。
   assert.match(profileOptionsRoute(), /createDefaultProfileOptions/);
   assert.match(profileOptionsRoute(), /database_config_missing/);
   assert.match(profileOptionsRoute(), /error\.deployEnv === "local"/);
 
   for (const source of [registerClient(), profileEditClient()]) {
-    // page.tsx 統合後はローカル data 由来のオプションを直接参照
-    assert.match(source, /profileGenderOptions|profileGradeOptions|profileSpecialtyOptions/);
+    assert.match(source, /optionsLoading/);
+    assert.match(source, /optionsError/);
+    assert.match(source, /プロフィール選択肢を読み込めませんでした/);
+    assert.match(source, /再読み込み/);
   }
 });
 
@@ -259,4 +278,83 @@ test("production deployment checklist documents release gates and boundary requi
     assert.match(checklist, new RegExp(required.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.doesNotMatch(checklist, /LINE\/LIFF credentials may remain shared/);
+});
+
+test("admin auth contract docs require OAuth session + admin_users and reject deprecated production auth pathways", () => {
+  const checklist = deploymentChecklist();
+  const runbook = adminRunbook();
+  const adminEnv = adminEnvExample();
+  const readme = adminReadme();
+
+  for (const needle of [
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    "ADMIN_SESSION_SECRET",
+    "ADMIN_LOCAL_AUTH_BYPASS_EMAIL",
+    "HUGMEID_ADMIN_DEMO_MODE",
+    "admin_users",
+  ]) {
+    assert.match(checklist, new RegExp(needle));
+    assert.match(runbook, new RegExp(needle));
+  }
+
+  for (const needle of ["IAP", "ADMIN_IAP_AUDIENCE", "X-Goog-IAP-JWT-Assertion"]) {
+    assert.doesNotMatch(checklist, new RegExp(needle));
+    assert.doesNotMatch(readme, new RegExp(needle));
+    assert.doesNotMatch(runbook, new RegExp(needle));
+  }
+
+  for (const stalePath of [
+    "/api/admin/auth/google/callback",
+    "/api/admin/auth/callback",
+  ]) {
+    assert.doesNotMatch(checklist, new RegExp(stalePath));
+    assert.doesNotMatch(runbook, new RegExp(stalePath));
+    assert.doesNotMatch(readme, new RegExp(stalePath));
+  }
+
+  for (const marker of ["/api/admin/auth", "/auth/google"]) {
+    assert.doesNotMatch(readme, new RegExp(marker));
+    assert.doesNotMatch(runbook, new RegExp(marker));
+    assert.doesNotMatch(checklist, new RegExp(marker));
+  }
+
+  assert.match(adminEnv, /must be unset|must not be set|must never be used in staging\/production|unset or empty/i);
+  assert.match(runbook, /No compatibility login stack outside this model|Do not add Firebase|app-level Google OAuth|`admin_users` row/);
+  assert.match(runbook, /GOOGLE_OAUTH_REDIRECT_URI is not an OAuth callback URI|OAuth callback/i);
+  assert.match(runbook, /\/auth\/callback/);
+  assert.match(readme, /Both layers are required|Google OAuth\/OIDC|`admin_users`/);
+  assert.match(readme, /\/auth\/callback/);
+  assert.match(readme, /run.app/);
+  assert.match(checklist, /Admin Cloud Run exposure matches one of the accepted postures/i);
+  assert.match(checklist, /run\.app direct/i);
+  assert.match(checklist, /restricted\/proxy/i);
+});
+
+test("admin docs contain concrete production auth evidence slots", () => {
+  const checklist = deploymentChecklist();
+  const runbook = adminRunbook();
+  const adminEnv = adminEnvExample();
+
+  for (const requiredLine of [
+    "ADMIN_LOCAL_AUTH_BYPASS_EMAIL",
+    "HUGMEID_ADMIN_DEMO_MODE",
+    "REVALIDATE_ADMIN_SECRET",
+    "PUBLIC_APP_REVALIDATE_URL",
+    "admin_users",
+    "GOOGLE_OAUTH_CLIENT_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+  ]) {
+    assert.match(runbook, new RegExp(requiredLine));
+  }
+
+  assert.match(checklist, /Cloud SQL `app_environment`/i);
+  assert.match(checklist, /SELECT COUNT\(\*\) AS active_owner_count/);
+  assert.match(runbook, /get-iam-policy|Cloud Run invoker/);
+  assert.match(runbook, /run\.app direct|run\.app URL|allUsers|allAuthenticatedUsers/);
+  assert.match(adminEnv, /GOOGLE_OAUTH_CLIENT_ID=/);
+  assert.match(adminEnv, /GOOGLE_OAUTH_CLIENT_SECRET=/);
+  assert.match(adminEnv, /GOOGLE_OAUTH_REDIRECT_URI=/);
+  assert.match(adminEnv, /ADMIN_SESSION_SECRET=/);
 });

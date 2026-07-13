@@ -7,6 +7,13 @@ type RateLimitBucket = {
 
 const buckets = new Map<string, RateLimitBucket>();
 
+function trustedProxyHops() {
+  const value = process.env.HUGMEID_TRUSTED_PROXY_HOPS;
+  if (!value) return 0;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
 export function rateLimitClientIp(request: Request) {
   const forwardedFor = request.headers.get("x-forwarded-for");
   if (!forwardedFor) return "unknown";
@@ -18,7 +25,9 @@ export function rateLimitClientIp(request: Request) {
   if (chain.length === 0) return "unknown";
   if (chain.length === 1) return chain[0] ?? "unknown";
 
-  return chain[chain.length - 2] ?? "unknown";
+  const trustedHops = trustedProxyHops();
+  if (trustedHops === 0) return "unknown";
+  return chain.length === trustedHops + 1 ? chain[0] ?? "unknown" : "unknown";
 }
 
 export function rateLimitedResponse(retryAfterSeconds: number) {

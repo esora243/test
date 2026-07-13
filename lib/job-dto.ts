@@ -37,7 +37,3 @@ export type BookmarkDto = {
   job: JobListItemDto;
   savedAt: string;
 };
-
-// kakunin-main の UI 由来。/api/jobs/:slugOrId のレスポンス型エイリアス。
-// バックエンドルートの返却 shape ({ ok: true, item: JobDetailDto }) を表現する。
-export type JobResponse = { ok: true; item: JobDetailDto };

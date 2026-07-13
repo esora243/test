@@ -9,8 +9,8 @@ Hugmeid Web is a Next.js App Router application for the Phase 1 LIFF-based medic
 - Browser code must not receive raw `line_uid`, LINE tokens, or database credentials.
 - Personal data APIs are scoped by the Hugmeid session `userId`.
 - Private Cloud SQL tables are accessed from Route Handlers after session checks.
-- Public jobs prefer slug URLs. UUID lookup remains compatibility-only.
-- Campaign saves remain local-only in Phase 1.
+- Public Jobs, Activities, and Contents use canonical slug URLs.
+- Saved Jobs, Activities, and Contents are account-backed in Cloud SQL.
 
 ## Local Development
 

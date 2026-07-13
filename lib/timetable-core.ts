@@ -32,7 +32,7 @@ function firstRelation<T>(relation: T | T[] | null | undefined): T | null {
 function readSchedule(schedule: unknown): Pick<TimetableClassDto, "day" | "period" | "startsAt" | "endsAt"> | null {
   if (!schedule || typeof schedule !== "object" || Array.isArray(schedule)) return null;
   const value = schedule as Record<string, unknown>;
-  const day = value.day ?? value.weekday;
+  const day = value.day;
   const period = value.period;
 
   if (typeof day !== "string" || !DAY_ORDER.has(day as TimetableDay)) return null;

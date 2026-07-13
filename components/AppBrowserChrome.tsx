@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+// ※ UIを消したため、lucide-react のアイコンインポートは不要になりました
 
 type LiffChromeState = {
   isInClient: boolean;
@@ -8,7 +11,7 @@ type LiffChromeState = {
   canClose: boolean;
 };
 
-// ヘッダー・フッターを削除したため、ブラウザ時の余白(Offset)も0pxにして隙間を防ぎます
+// メニューバーを非表示にするため、外部ブラウザで開いた時の余白設定も「0px」に修正しています
 const chromeOffsets = {
   liff: { navTop: "0px", browserBottom: "0px" },
   browser: { navTop: "0px", browserBottom: "0px" },
@@ -28,6 +31,7 @@ function setBrowserChromeOffsets(isInClient: boolean) {
 }
 
 export function AppBrowserChrome() {
+  const router = useRouter();
   const [liffState, setLiffState] = useState<LiffChromeState>({ isInClient: false, canShare: false, canClose: false });
 
   useEffect(() => {
@@ -56,6 +60,6 @@ export function AppBrowserChrome() {
     };
   }, []);
 
-  // UI部分（黒いヘッダー・フッター）を削除し、常に何も描画しないようにします
+  // ★ 変更点: 常に何も表示しない（nullを返す）ことで、上下の黒いメニューバーを完全に削除
   return null;
 }
