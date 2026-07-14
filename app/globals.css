@@ -5,10 +5,17 @@
 @tailwind utilities;
 
 :root {
-  --background: #FFF9FA;
-  --foreground: #1f2937;
+  /* kakunin の TestAPP 由来 Navy デザインシステム */
+  --background: #F2F4F8;
+  --foreground: #1A1C24;
+  --brand-primary: #1E3A8A;
+  --brand-dark: #11204C;
+  --brand-light: #B9C2DB;
+  --brand-surface: #B9C2DB;
+  --line-brand: #06C755;
+  /* LIFF クロムオフセットと上部 VPN 余白は要件により維持 (navy ヘッダー高) */
   --hugmeid-nav-top: 52px;
-  --hugmeid-browser-bottom: 64px;
+  --hugmeid-browser-bottom: 0px;
 }
 
 body {

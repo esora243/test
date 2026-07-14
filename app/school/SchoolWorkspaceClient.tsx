@@ -261,7 +261,7 @@ function SchoolWorkspaceInner({
           <div className="flex gap-2">
             <button
               onClick={() => setActiveTab("syllabus")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
+              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
               title="授業を追加"
               aria-label="授業を追加"
             >
@@ -269,7 +269,7 @@ function SchoolWorkspaceInner({
             </button>
             <button
               onClick={() => setActiveTab("syllabus")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
+              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
               title="シラバスを検索"
               aria-label="シラバスを検索"
             >
@@ -277,7 +277,7 @@ function SchoolWorkspaceInner({
             </button>
             <button
               onClick={() => setActiveTab("timetable")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
+              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
               title="今週の時間割へ"
               aria-label="今週の時間割へ"
             >
@@ -293,8 +293,8 @@ function SchoolWorkspaceInner({
               onClick={() => setActiveTab(tab.key as SchoolWorkspaceTab)}
               className={`shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 ${
                 activeTab === tab.key
-                  ? "bg-orange-500 text-white shadow-md"
-                  : "bg-gray-50 text-gray-600 hover:bg-orange-50"
+                  ? "bg-brand-500 text-white shadow-md"
+                  : "bg-gray-50 text-gray-600 hover:bg-brand-50"
               }`}
             >
               <span aria-hidden="true">{tab.icon}</span>

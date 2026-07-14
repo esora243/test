@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { AdBanner } from "@/components/AdBanner";
+import { FloatingBanner } from "@/components/FloatingBanner";
 import type { TimetableClassDto, TimetableDay } from "@/lib/timetable-dto";
 
 type SchoolPageClientProps = {
@@ -24,12 +26,12 @@ const SchoolWorkspaceClient = dynamic(
             </div>
           </div>
           <div className="flex gap-2 overflow-x-auto hide-scrollbar">
-            <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-orange-500 text-white shadow-md">次の情報＋時間割</div>
+            <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-brand-500 text-white shadow-md">次の情報＋時間割</div>
             <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-gray-50 text-gray-600">シラバス</div>
           </div>
         </div>
         <div className="px-3 pt-4">
-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
+          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
             <p className="font-bold text-gray-800">学校ページを読み込んでいます</p>
           </div>
         </div>
@@ -39,5 +41,17 @@ const SchoolWorkspaceClient = dynamic(
 );
 
 export function SchoolPageClient(props: SchoolPageClientProps) {
-  return <SchoolWorkspaceClient {...props} />;
+  return (
+    <>
+      <AdBanner
+        size="header"
+        href="https://example.com/sponsor/school-week"
+        name="学校生活のヒント、最新情報を LINE で"
+        description="情報配信・奨学金ニュースを受け取る"
+        badge="Sponsored"
+      />
+      <SchoolWorkspaceClient {...props} />
+      <FloatingBanner />
+    </>
+  );
 }
