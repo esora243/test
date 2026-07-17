@@ -1,0 +1,8 @@
+※ 既存の `.env.example` の末尾に以下を追記してください。
+# 初回起動の利用規約 / プライバシーポリシー 同意フラグの保持バージョン。
+# legal.ts の LEGAL_CONSENT_VERSION と一致させること。
+NEXT_PUBLIC_LEGAL_CONSENT_VERSION=2026-06-23
+
+# LINE 公式アカウントの「友だち追加」URL。 `<a href>` の前で改変しないこと。
+# 未設定時は Floating ボタンを描画しない (no-op)。
+NEXT_PUBLIC_LINE_ADD_FRIEND_URL=
