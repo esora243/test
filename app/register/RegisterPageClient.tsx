@@ -146,42 +146,42 @@ export function RegisterPageClient() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-brand-50 to-white flex flex-col">
       <div className="w-full max-w-lg mx-auto p-6 flex-1 flex flex-col animate-fade-in">
         <div className="mb-8">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-gray-500">STEP {step} / 5</span>
-            <span className="text-xs font-semibold text-orange-500">{Math.round((step / 5) * 100)}%</span>
+            <span className="text-xs font-semibold text-brand-500">{Math.round((step / 5) * 100)}%</span>
           </div>
           <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500 ease-out rounded-full" style={{ width: `${(step / 5) * 100}%` }} />
+            <div className="h-full bg-gradient-to-r from-brand-400 to-brand-500 transition-all duration-500 ease-out rounded-full" style={{ width: `${(step / 5) * 100}%` }} />
           </div>
         </div>
         <div className="text-center mb-8">
-          <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-orange-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg"><Icon className="text-white" size={32} strokeWidth={2} /></div>
+          <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-brand-400 to-brand-500 rounded-2xl flex items-center justify-center shadow-lg"><Icon className="text-white" size={32} strokeWidth={2} /></div>
           <h2 className="text-xl font-bold text-gray-800 leading-tight mb-2">{currentStep.title}</h2>
-          {currentStep.optional ? <p className="text-xs text-orange-500 mt-2">※ スキップ可能</p> : null}
+          {currentStep.optional ? <p className="text-xs text-brand-500 mt-2">※ スキップ可能</p> : null}
         </div>
 
         <div className="flex-1 space-y-3 mb-8">
           {optionsLoading ? (
-            <div className="rounded-xl border border-orange-100 bg-white p-5 text-center text-sm font-medium text-gray-500">
+            <div className="rounded-xl border border-brand-100 bg-white p-5 text-center text-sm font-medium text-gray-500">
               プロフィール選択肢を読み込んでいます
             </div>
           ) : optionsError ? (
             <div className="rounded-xl border border-red-100 bg-white p-5 text-center">
               <p className="mb-3 text-sm font-bold text-gray-800">プロフィール選択肢を読み込めませんでした</p>
               <p className="mb-4 text-xs text-gray-500">{optionsError}</p>
-              <button onClick={() => void loadOptions()} className="rounded-full bg-orange-500 px-5 py-2 text-xs font-bold text-white hover:bg-orange-600">
+              <button onClick={() => void loadOptions()} className="rounded-full bg-brand-500 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600">
                 再読み込み
               </button>
             </div>
           ) : (currentStep.options as Option[]).map((option) => (
-            <button key={option.id} onClick={() => selectOption(option)} className={`w-full p-4 rounded-xl border-2 transition-all text-left font-medium ${isSelected(option) ? "border-orange-500 bg-orange-50 text-orange-700 shadow-md" : "border-gray-200 bg-white text-gray-700 hover:border-orange-200 hover:bg-orange-50/50"}`}>
+            <button key={option.id} onClick={() => selectOption(option)} className={`w-full p-4 rounded-xl border-2 transition-all text-left font-medium ${isSelected(option) ? "border-brand-500 bg-brand-50 text-brand-700 shadow-md" : "border-gray-200 bg-white text-gray-700 hover:border-brand-200 hover:bg-brand-50/50"}`}>
               <div className="flex items-center justify-between">
                 <span>{option.name}</span>
                 {isSelected(option) && (
-                  <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center">
+                  <div className="w-6 h-6 rounded-full bg-brand-500 flex items-center justify-center">
                     <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
                   </div>
                 )}
@@ -191,7 +191,7 @@ export function RegisterPageClient() {
         </div>
         <div className="flex gap-3">
           {step > 1 && <button onClick={() => setStep(step - 1)} className="flex-1 py-3.5 rounded-xl border-2 border-gray-200 bg-white text-gray-700 font-bold hover:bg-gray-50 transition-colors">戻る</button>}
-          <button onClick={handleNext} disabled={!canProceed() || saving} className={`flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${canProceed() && !saving ? "bg-gradient-to-r from-orange-400 to-orange-500 text-white shadow-md hover:shadow-lg active:scale-95" : "bg-gray-200 text-gray-400 cursor-not-allowed"}`}>
+          <button onClick={handleNext} disabled={!canProceed() || saving} className={`flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${canProceed() && !saving ? "bg-gradient-to-r from-brand-400 to-brand-500 text-white shadow-md hover:shadow-lg active:scale-95" : "bg-gray-200 text-gray-400 cursor-not-allowed"}`}>
             {saving ? "保存中..." : step === 5 ? "登録完了" : "次へ"}{step < 5 && <ChevronRight size={18} />}
           </button>
         </div>

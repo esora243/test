@@ -5,15 +5,17 @@ import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
+// メタデータ用の表示ラベル (UI ヘッダーや slog 41 など製品面のメタ参照)。
+const metaAppName = "Hugmeid";
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
-  title: siteConfig.name,
+  title: metaAppName,
   description: siteConfig.description,
   openGraph: {
-    title: siteConfig.name,
+    title: metaAppName,
     description: siteConfig.description,
     url: siteConfig.siteUrl,
-    siteName: siteConfig.name,
+    siteName: metaAppName,
     locale: "ja_JP",
     type: "website",
   },

@@ -5,6 +5,8 @@ import { Filter, Search, MapPin, JapaneseYen, Clock, X, Briefcase } from "lucide
 import Link from "next/link";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthContext";
+import { AdBanner } from "@/components/AdBanner";
+import { FloatingBanner } from "@/components/FloatingBanner";
 import { JobFilterModal } from "@/components/JobFilterModal";
 import { SaveButton } from "@/components/SaveButton";
 import { useSavedItems } from "@/components/SavedItemsContext";
@@ -69,11 +71,18 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
   };
 
   return (
+    <><AdBanner
+        size="header"
+        href="https://example.com/sponsor/jobs-week"
+        name="防衛省・医学生向け合同説明会"
+        description="6/20 オンライン開催・予約優先"
+        badge="Sponsored"
+      />
     <div className="w-full max-w-lg mx-auto pb-4 animate-fade-in">
-      <div className="sticky top-[10px] z-30 bg-[#FFF9FA]/90 backdrop-blur-md pt-2 pb-3 -mx-4 px-4 border-b border-orange-100">
+      <div className="sticky top-[10px] z-30 bg-[#F2F4F8]/90 backdrop-blur-md pt-2 pb-3 -mx-4 px-4 border-b border-brand-100">
         <h2 className="text-xl font-bold text-gray-800 mb-3">求人</h2>
         <div className="flex gap-2 mb-3">
-          <div className="flex-1 bg-white rounded-xl shadow-sm border border-orange-100 p-2.5 flex items-center gap-2">
+          <div className="flex-1 bg-white rounded-xl shadow-sm border border-brand-100 p-2.5 flex items-center gap-2">
             <Search className="text-gray-400 w-4 h-4" />
             <input
               type="text"
@@ -90,11 +99,11 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
           </div>
           <button
             onClick={() => setIsFilterOpen(true)}
-            className="relative bg-orange-50 p-2.5 rounded-xl border border-orange-100 text-orange-500 hover:bg-orange-100 transition-colors"
+            className="relative bg-brand-50 p-2.5 rounded-xl border border-brand-100 text-brand-500 hover:bg-brand-100 transition-colors"
           >
             <Filter className="w-5 h-5" />
             {activeFilterCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 w-5 h-5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                 {activeFilterCount}
               </span>
             )}
@@ -107,7 +116,7 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
               key={cat}
               onClick={() => setActiveTab(cat)}
               className={`shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                activeTab === cat ? "bg-orange-500 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                activeTab === cat ? "bg-brand-500 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
               {cat}
@@ -120,51 +129,51 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
 
       <div className="space-y-4 px-4 pb-8">
         {loadError ? (
-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center mt-4">
-            <Briefcase className="mx-auto text-orange-200 mb-3" size={40} />
+          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center mt-4">
+            <Briefcase className="mx-auto text-brand-200 mb-3" size={40} />
             <p className="text-gray-700 font-bold mb-2">求人を取得できませんでした</p>
             <p className="text-sm text-gray-500">{loadError}</p>
           </div>
         ) : filteredJobs.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center mt-4">
-            <Briefcase className="mx-auto text-orange-200 mb-3" size={40} />
+          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center mt-4">
+            <Briefcase className="mx-auto text-brand-200 mb-3" size={40} />
             <p className="text-gray-700 font-bold mb-2">公開中の求人はまだありません</p>
             <p className="text-sm text-gray-500 mb-4">条件を変えるか、dev seed の求人データを確認してください。</p>
             {activeFilterCount > 0 || searchQuery ? (
-              <button onClick={clearFilters} className="text-orange-500 font-bold hover:text-orange-600">
+              <button onClick={clearFilters} className="text-brand-500 font-bold hover:text-brand-600">
                 絞り込みをクリア
               </button>
             ) : null}
           </div>
         ) : (
           filteredJobs.map((job) => (
-            <div key={job.id} className="bg-white p-4 rounded-2xl shadow-sm border border-orange-50 relative hover:shadow-md transition-all group">
+            <div key={job.id} className="bg-white p-4 rounded-2xl shadow-sm border border-brand-50 relative hover:shadow-md transition-all group">
               <SaveButton compact saved={isSaved("job", job.id)} onClick={() => void handleSave(job.id)} />
 
               <div className="flex gap-2 mb-2 flex-wrap">
-                <span className="text-[10px] font-bold px-2 py-0.5 bg-orange-100 text-orange-600 rounded">{job.category.name}</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-100 text-brand-600 rounded">{job.category.name}</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded">{job.employmentType.name}</span>
                 {job.requirements && <span className="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded">{job.requirements}</span>}
               </div>
 
-              <h4 className="font-bold text-gray-800 leading-snug pr-8 mb-3 group-hover:text-orange-600 transition-colors">{job.title}</h4>
+              <h4 className="font-bold text-gray-800 leading-snug pr-8 mb-3 group-hover:text-brand-600 transition-colors">{job.title}</h4>
               {job.summary ? <p className="text-xs text-gray-500 mb-3 line-clamp-2">{job.summary}</p> : null}
 
               <div className="space-y-1.5 text-xs text-gray-600 mb-4 bg-gray-50/50 p-3 rounded-xl border border-gray-50">
-                <div className="flex items-center gap-1.5"><MapPin size={14} className="text-orange-400 shrink-0" /> {job.location ?? "未設定"}</div>
-                <div className="flex items-center gap-1.5"><JapaneseYen size={14} className="text-orange-400 shrink-0" /> {job.salaryDisplay ?? "未設定"}</div>
-                <div className="flex items-center gap-1.5"><Clock size={14} className="text-orange-400 shrink-0" /> {job.schedule ?? "未設定"}</div>
+                <div className="flex items-center gap-1.5"><MapPin size={14} className="text-brand-400 shrink-0" /> {job.location ?? "未設定"}</div>
+                <div className="flex items-center gap-1.5"><JapaneseYen size={14} className="text-brand-400 shrink-0" /> {job.salaryDisplay ?? "未設定"}</div>
+                <div className="flex items-center gap-1.5"><Clock size={14} className="text-brand-400 shrink-0" /> {job.schedule ?? "未設定"}</div>
               </div>
 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs text-gray-500 min-w-0">
-                  <div className="w-5 h-5 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center font-bold text-[10px] shrink-0">{job.companyType ?? "求"}</div>
+                  <div className="w-5 h-5 rounded-full bg-brand-100 text-brand-500 flex items-center justify-center font-bold text-[10px] shrink-0">{job.companyType ?? "求"}</div>
                   <span className="line-clamp-1">{job.companyName ?? "会社名未設定"}</span>
                 </div>
                 <Link
                   href={`/jobs/${job.slug}`}
                   prefetch={false}
-                  className="bg-gradient-to-r from-orange-400 to-orange-500 text-white text-xs font-bold px-5 py-2 rounded-full shadow-sm hover:shadow-md hover:from-orange-500 hover:to-orange-600 transition-all active:scale-95 shrink-0"
+                  className="bg-gradient-to-r from-brand-400 to-brand-500 text-white text-xs font-bold px-5 py-2 rounded-full shadow-sm hover:shadow-md hover:from-brand-500 hover:to-brand-600 transition-all active:scale-95 shrink-0"
                 >
                   詳細を見る
                 </Link>
@@ -176,5 +185,7 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
 
       <JobFilterModal isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} filters={filters} onApplyFilters={setFilters} />
     </div>
+      <FloatingBanner />
+    </>
   );
 }
