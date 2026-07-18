@@ -4,11 +4,11 @@ export type SchoolWorkspaceTab = "timetable" | "syllabus";
 export type SchoolWorkspaceView = "main" | "detail";
 export type SchoolClassSource = "personal" | "shared";
 export const DAY_ACCENTS: Record<TimetableDay, string> = {
-  月: "border-sky-100 bg-sky-50 text-sky-900",
-  火: "border-rose-100 bg-rose-50 text-rose-900",
-  水: "border-emerald-100 bg-emerald-50 text-emerald-900",
-  木: "border-amber-100 bg-amber-50 text-amber-900",
-  金: "border-violet-100 bg-violet-50 text-violet-900",
+  月: "border-brand-100 bg-brand-50 text-brand-700",
+  火: "border-brand-200 bg-brand-100 text-brand-700",
+  水: "border-brand-100 bg-brand-50 text-brand-600",
+  木: "border-brand-200 bg-brand-100 text-brand-700",
+  金: "border-brand-100 bg-brand-50 text-brand-600",
   土: "border-gray-100 bg-gray-50 text-gray-900",
   日: "border-gray-100 bg-gray-50 text-gray-900",
 };
@@ -49,10 +49,10 @@ export const SUBJECT_CATEGORY_STYLES = {
   },
   biochem: {
     label: "生化・遺伝",
-    bg: "bg-amber-50/50",
-    border: "border-amber-100",
-    text: "text-amber-900",
-    dot: "bg-amber-400",
+    bg: "bg-brand-50/50",
+    border: "border-brand-100",
+    text: "text-brand-700",
+    dot: "bg-brand-500",
   },
   pathology: {
     label: "病理・免疫",

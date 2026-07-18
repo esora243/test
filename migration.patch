@@ -1,0 +1,2027 @@
+diff --git a/app/activities/ActivitiesPageClient.tsx b/app/activities/ActivitiesPageClient.tsx
+index 4c7c36c..2d5aa5a 100644
+--- a/app/activities/ActivitiesPageClient.tsx
++++ b/app/activities/ActivitiesPageClient.tsx
+@@ -18,16 +18,16 @@ export function ActivitiesPageClient({ initialItems, initialError = null }: { in
+   }), [initialItems, kind, query]);
+ 
+   return <div className="w-full max-w-lg mx-auto pb-24">
+-    <header className="px-4 pt-5 pb-3 bg-white border-b border-orange-100">
++    <header className="px-4 pt-5 pb-3 bg-white border-b border-brand-100">
+       <h1 className="text-2xl font-bold">課外活動</h1><p className="text-sm text-gray-500 mt-1">参加・応募できるプログラムやイベント</p>
+       <label className="mt-4 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2"><Search size={17}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="活動を検索" className="w-full bg-transparent outline-none text-sm" /></label>
+-      <div className="flex gap-2 overflow-x-auto mt-3 pb-1"><button onClick={() => setKind("all")} className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap ${kind === "all" ? "bg-orange-500 text-white" : "bg-gray-100"}`}>すべて</button>{kinds.map((item) => <button key={item.code} onClick={() => setKind(item.code)} className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap ${kind === item.code ? "bg-orange-500 text-white" : "bg-gray-100"}`}>{item.name}</button>)}</div>
++      <div className="flex gap-2 overflow-x-auto mt-3 pb-1"><button onClick={() => setKind("all")} className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap ${kind === "all" ? "bg-brand-500 text-white" : "bg-gray-100"}`}>すべて</button>{kinds.map((item) => <button key={item.code} onClick={() => setKind(item.code)} className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap ${kind === item.code ? "bg-brand-500 text-white" : "bg-gray-100"}`}>{item.name}</button>)}</div>
+     </header>
+     <section className="p-4 space-y-3">
+       {initialError ? <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{initialError}</p> : null}
+       {!initialError && items.length === 0 ? <p className="rounded-xl bg-white border p-8 text-center text-sm text-gray-500">公開中の課外活動はありません</p> : null}
+-      {items.map((item) => <article key={item.id} className="rounded-2xl bg-white border border-orange-50 p-4 shadow-sm">
+-        <div className="flex justify-between gap-3"><Link href={`/activities/${item.slug}`} className="min-w-0 flex-1"><span className="text-xs font-bold text-orange-600">{item.kind.name}</span><h2 className="font-bold mt-1">{item.title}</h2><p className="text-sm text-gray-500 mt-1">{item.hostName}</p></Link><SaveButton compact saved={isSaved("activity", item.id)} onClick={() => void toggleSaved("activity", item.id)} /></div>
++      {items.map((item) => <article key={item.id} className="rounded-2xl bg-white border border-brand-50 p-4 shadow-sm">
++        <div className="flex justify-between gap-3"><Link href={`/activities/${item.slug}`} className="min-w-0 flex-1"><span className="text-xs font-bold text-brand-600">{item.kind.name}</span><h2 className="font-bold mt-1">{item.title}</h2><p className="text-sm text-gray-500 mt-1">{item.hostName}</p></Link><SaveButton compact saved={isSaved("activity", item.id)} onClick={() => void toggleSaved("activity", item.id)} /></div>
+         <p className="text-sm text-gray-600 mt-3 line-clamp-2">{item.summary}</p>
+         <div className="flex flex-wrap gap-2 mt-3 text-xs text-gray-500">{item.deadlineAt ? <span className="flex gap-1"><CalendarDays size={13}/>締切 {new Date(item.deadlineAt).toLocaleDateString("ja-JP")}</span> : null}{item.location ? <span className="flex gap-1"><MapPin size={13}/>{item.location}</span> : null}<span className="flex gap-1"><Users size={13}/>{item.targetAudience ?? "対象指定なし"}</span></div>
+       </article>)}
+diff --git a/app/activities/[slug]/ActivityDetailClient.tsx b/app/activities/[slug]/ActivityDetailClient.tsx
+index df2b955..01c3e98 100644
+--- a/app/activities/[slug]/ActivityDetailClient.tsx
++++ b/app/activities/[slug]/ActivityDetailClient.tsx
+@@ -12,9 +12,9 @@ export function ActivityDetailClient({ item }: { item: ActivityDetailDto }) {
+   const { isSaved, toggleSaved } = useSavedItems();
+   return <article className="w-full max-w-lg mx-auto p-4 pb-24">
+     <div className="flex justify-between"><Link href="/activities" className="p-2"><ArrowLeft/></Link><SaveButton saved={isSaved("activity", item.id)} onClick={() => void toggleSaved("activity", item.id)} /></div>
+-    <span className="text-xs font-bold text-orange-600">{item.kind.name}</span><h1 className="text-2xl font-bold mt-2">{item.title}</h1><p className="text-gray-500 mt-1">{item.hostName}</p>
+-    <dl className="grid grid-cols-2 gap-2 mt-5 text-sm">{[["対象",item.targetAudience],["場所",item.location],["定員",item.capacityDisplay],["締切",item.deadlineAt ? new Date(item.deadlineAt).toLocaleDateString("ja-JP") : null]].map(([label,value]) => value ? <div key={label} className="rounded-xl bg-orange-50 p-3"><dt className="text-xs text-gray-500">{label}</dt><dd className="font-medium mt-1">{value}</dd></div> : null)}</dl>
+-    {item.actionUrl ? <a href={item.actionUrl} target="_blank" rel="noopener noreferrer" className="mt-5 flex justify-center items-center gap-2 rounded-xl bg-orange-500 text-white font-bold p-4">{actionLabels[item.actionType]}<ExternalLink size={17}/></a> : <Link href={`/connect?intent=activity&activityId=${item.id}`} className="mt-5 block text-center rounded-xl bg-orange-500 text-white font-bold p-4">この活動について問い合わせる</Link>}
++    <span className="text-xs font-bold text-brand-600">{item.kind.name}</span><h1 className="text-2xl font-bold mt-2">{item.title}</h1><p className="text-gray-500 mt-1">{item.hostName}</p>
++    <dl className="grid grid-cols-2 gap-2 mt-5 text-sm">{[["対象",item.targetAudience],["場所",item.location],["定員",item.capacityDisplay],["締切",item.deadlineAt ? new Date(item.deadlineAt).toLocaleDateString("ja-JP") : null]].map(([label,value]) => value ? <div key={label} className="rounded-xl bg-brand-50 p-3"><dt className="text-xs text-gray-500">{label}</dt><dd className="font-medium mt-1">{value}</dd></div> : null)}</dl>
++    {item.actionUrl ? <a href={item.actionUrl} target="_blank" rel="noopener noreferrer" className="mt-5 flex justify-center items-center gap-2 rounded-xl bg-brand-500 text-white font-bold p-4">{actionLabels[item.actionType]}<ExternalLink size={17}/></a> : <Link href={`/connect?intent=activity&activityId=${item.id}`} className="mt-5 block text-center rounded-xl bg-brand-500 text-white font-bold p-4">この活動について問い合わせる</Link>}
+     <div className="mt-6 whitespace-pre-wrap leading-7 text-gray-700">{item.description}</div>
+     {item.requirements.length ? <section className="mt-6"><h2 className="font-bold">参加条件</h2><ul className="list-disc pl-5 mt-2">{item.requirements.map((value) => <li key={value}>{value}</li>)}</ul></section> : null}
+     <p className="text-xs text-gray-400 mt-8">情報源: {item.source.sourceName ?? "Hugmeid"} / 更新: {new Date(item.source.syncedAt).toLocaleDateString("ja-JP")}</p>
+diff --git a/app/connect/ContactPanel.tsx b/app/connect/ContactPanel.tsx
+index d847f03..4219e54 100644
+--- a/app/connect/ContactPanel.tsx
++++ b/app/connect/ContactPanel.tsx
+@@ -27,7 +27,7 @@ const contactCategories = [
+ ] as const;
+ 
+ const fieldClassName =
+-  "w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm";
++  "w-full px-4 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm";
+ 
+ function buildMailtoHref(contactEmail: string, formData: ContactFormData) {
+   const subject = encodeURIComponent(`Hugmeid お問い合わせ: ${formData.category}`);
+@@ -61,9 +61,9 @@ export function ContactPanel({ contactEmail }: ContactPanelProps) {
+ 
+   return (
+     <div className="space-y-4">
+-      <div className="bg-gradient-to-br from-orange-50 to-rose-50 rounded-2xl p-6 border border-orange-100">
++      <div className="bg-gradient-to-br from-brand-50 to-brand-50 rounded-2xl p-6 border border-brand-100">
+         <div className="flex items-center gap-3 mb-3">
+-          <div className="w-12 h-12 rounded-xl bg-orange-500 flex items-center justify-center shadow-md">
++          <div className="w-12 h-12 rounded-xl bg-brand-500 flex items-center justify-center shadow-md">
+             <MessageCircle className="text-white" size={24} />
+           </div>
+           <div>
+@@ -76,7 +76,7 @@ export function ContactPanel({ contactEmail }: ContactPanelProps) {
+         </p>
+       </div>
+ 
+-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm border border-orange-50 p-6 space-y-5">
++      <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm border border-brand-50 p-6 space-y-5">
+         <div>
+           <label className="text-xs font-bold text-gray-600 mb-2 block">お名前 *</label>
+           <input
+@@ -123,7 +123,7 @@ export function ContactPanel({ contactEmail }: ContactPanelProps) {
+         </div>
+         <button
+           type="submit"
+-          className="w-full bg-gradient-to-r from-orange-400 to-orange-500 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95"
++          className="w-full bg-gradient-to-r from-brand-400 to-brand-500 text-white font-bold py-3.5 rounded-xl shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95"
+         >
+           <Send size={18} /> 送信する
+         </button>
+diff --git a/app/connect/page.tsx b/app/connect/page.tsx
+index 62bb9d7..ab584cc 100644
+--- a/app/connect/page.tsx
++++ b/app/connect/page.tsx
+@@ -2,5 +2,5 @@ import { ContactPanel } from "./ContactPanel";
+ import { siteConfig } from "@/lib/site";
+ 
+ export default function ConnectPage() {
+-  return <div className="w-full max-w-lg mx-auto pb-24"><header className="bg-white border-b border-orange-100 px-4 py-5"><h1 className="text-2xl font-bold">サポート</h1><p className="text-sm text-gray-500 mt-1">機会・学校・サービスについて問い合わせる</p></header><div className="p-4"><ContactPanel contactEmail={siteConfig.contactEmail} /></div></div>;
++  return <div className="w-full max-w-lg mx-auto pb-24"><header className="bg-white border-b border-brand-100 px-4 py-5"><h1 className="text-2xl font-bold">サポート</h1><p className="text-sm text-gray-500 mt-1">機会・学校・サービスについて問い合わせる</p></header><div className="p-4"><ContactPanel contactEmail={siteConfig.contactEmail} /></div></div>;
+ }
+diff --git a/app/contents/ContentsPageClient.tsx b/app/contents/ContentsPageClient.tsx
+index 5fe3c4e..1120f51 100644
+--- a/app/contents/ContentsPageClient.tsx
++++ b/app/contents/ContentsPageClient.tsx
+@@ -3,6 +3,8 @@
+ import Link from "next/link";
+ import { BookOpen, Search } from "lucide-react";
+ import { useMemo, useState } from "react";
++import { AdBanner } from "@/components/AdBanner";
++import { FloatingBanner } from "@/components/FloatingBanner";
+ import { SaveButton } from "@/components/SaveButton";
+ import { useSavedItems } from "@/components/SavedItemsContext";
+ import type { ContentListItemDto } from "@/lib/content-dto";
+@@ -10,13 +12,107 @@ import type { ContentListItemDto } from "@/lib/content-dto";
+ const typeLabels = { article: "記事", guide: "ガイド", story: "体験談", sponsor_story: "スポンサー", faq: "FAQ" };
+ 
+ export function ContentsPageClient({ initialItems, initialError = null }: { initialItems: ContentListItemDto[]; initialError?: string | null }) {
+-  const [query, setQuery] = useState(""); const [type, setType] = useState("all");
++  const [query, setQuery] = useState("");
++  const [type, setType] = useState("all");
+   const { isSaved, toggleSaved } = useSavedItems();
+-  const items = useMemo(() => initialItems.filter((item) => (type === "all" || item.type === type) && `${item.title} ${item.dek ?? ""} ${item.category.name}`.toLowerCase().includes(query.trim().toLowerCase())), [initialItems, query, type]);
+-  const featured = items[0]; const recent = featured ? items.slice(1) : items;
+-  return <div className="w-full max-w-lg mx-auto pb-24"><header className="bg-white border-b border-orange-100 p-4"><h1 className="text-2xl font-bold">コンテンツ</h1><p className="text-sm text-gray-500 mt-1">学びと選択に役立つ記事・ガイド</p><label className="mt-4 flex gap-2 bg-gray-50 rounded-xl p-2"><Search size={17}/><input className="bg-transparent outline-none w-full text-sm" placeholder="記事を検索" value={query} onChange={(event) => setQuery(event.target.value)}/></label><div className="flex gap-2 overflow-x-auto mt-3">{[["all","すべて"],...Object.entries(typeLabels)].map(([key,label]) => <button key={key} onClick={() => setType(key)} className={`px-3 py-1.5 text-xs rounded-full whitespace-nowrap ${type === key ? "bg-orange-500 text-white" : "bg-gray-100"}`}>{label}</button>)}</div></header>
+-    <main className="p-4 space-y-3">{initialError ? <p className="bg-red-50 text-red-700 p-4 rounded-xl">{initialError}</p> : null}{!initialError && !featured ? <p className="bg-white border rounded-xl p-8 text-center text-gray-500">公開中のコンテンツはありません</p> : null}
+-      {featured ? <article className="rounded-2xl bg-gradient-to-br from-orange-500 to-amber-400 text-white p-5"><div className="flex justify-between"><span className="text-xs font-bold">注目の{typeLabels[featured.type]}</span><SaveButton compact saved={isSaved("content", featured.id)} onClick={() => void toggleSaved("content", featured.id)}/></div><Link href={`/contents/${featured.slug}`}><h2 className="text-xl font-bold mt-5">{featured.title}</h2><p className="mt-2 text-sm text-white/90 line-clamp-3">{featured.dek}</p></Link></article> : null}
+-      {recent.map((item) => <article key={item.id} className="flex gap-3 rounded-2xl bg-white border p-4"><div className="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center"><BookOpen className="text-orange-400"/></div><Link href={`/contents/${item.slug}`} className="flex-1 min-w-0"><span className="text-xs text-orange-600">{item.category.name}</span><h2 className="font-bold line-clamp-2">{item.title}</h2><p className="text-xs text-gray-500 mt-1">{typeLabels[item.type]}</p></Link><SaveButton compact saved={isSaved("content", item.id)} onClick={() => void toggleSaved("content", item.id)}/></article>)}
+-    </main></div>;
++  const items = useMemo(
++    () =>
++      initialItems.filter(
++        (item) =>
++          (type === "all" || item.type === type) &&
++          `${item.title} ${item.dek ?? ""} ${item.category.name}`
++            .toLowerCase()
++            .includes(query.trim().toLowerCase()),
++      ),
++    [initialItems, query, type],
++  );
++  const featured = items[0];
++  const recent = featured ? items.slice(1) : items;
++
++  return (
++    <>
++      <AdBanner
++        size="header"
++        href="https://example.com/sponsor/articles-fellowship"
++        name="奨学金特集・医学生向け給付型プログラム 6 選"
++        description="締切前の奨学金・給付型プログラムをまとめてチェック"
++        badge="Featured"
++      />
++      <div className="w-full max-w-lg mx-auto pb-4">
++        <header className="bg-white border-b border-brand-100 p-4">
++          <h1 className="text-2xl font-bold">コンテンツ</h1>
++          <p className="text-sm text-gray-500 mt-1">学びと選択に役立つ記事・ガイド</p>
++          <label className="mt-4 flex gap-2 bg-gray-50 rounded-xl p-2">
++            <Search size={17} />
++            <input
++              className="bg-transparent outline-none w-full text-sm"
++              placeholder="記事を検索"
++              value={query}
++              onChange={(event) => setQuery(event.target.value)}
++            />
++          </label>
++          <div className="flex gap-2 overflow-x-auto mt-3">
++            {[["all", "すべて"], ...Object.entries(typeLabels)].map(([key, label]) => (
++              <button
++                key={key}
++                onClick={() => setType(key)}
++                className={`px-3 py-1.5 text-xs rounded-full whitespace-nowrap ${type === key ? "bg-brand-500 text-white" : "bg-gray-100"}`}
++              >
++                {label}
++              </button>
++            ))}
++          </div>
++        </header>
++        <main className="p-4 space-y-3">
++          {initialError ? <p className="bg-red-50 text-red-700 p-4 rounded-xl">{initialError}</p> : null}
++          {!initialError && !featured ? (
++            <p className="bg-white border rounded-xl p-8 text-center text-gray-500">公開中のコンテンツはありません</p>
++          ) : null}
++          {featured ? (
++            <article className="rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white p-5">
++              <div className="flex justify-between">
++                <span className="text-xs font-bold">注目の{typeLabels[featured.type]}</span>
++                <SaveButton
++                  compact
++                  saved={isSaved("content", featured.id)}
++                  onClick={() => void toggleSaved("content", featured.id)}
++                />
++              </div>
++              <Link href={`/contents/${featured.slug}`}>
++                <h2 className="text-xl font-bold mt-5">{featured.title}</h2>
++                <p className="mt-2 text-sm text-white/90 line-clamp-3">{featured.dek}</p>
++              </Link>
++            </article>
++          ) : null}
++          {recent.map((item) => (
++            <article key={item.id} className="flex gap-3 rounded-2xl bg-white border p-4">
++              <div className="w-12 h-12 rounded-xl bg-brand-50 flex items-center justify-center">
++                <BookOpen className="text-brand-400" />
++              </div>
++              <Link href={`/contents/${item.slug}`} className="flex-1 min-w-0">
++                <span className="text-xs text-brand-600">{item.category.name}</span>
++                <h2 className="font-bold line-clamp-2">{item.title}</h2>
++                <p className="text-xs text-gray-500 mt-1">{typeLabels[item.type]}</p>
++              </Link>
++              <SaveButton
++                compact
++                saved={isSaved("content", item.id)}
++                onClick={() => void toggleSaved("content", item.id)}
++              />
++            </article>
++          ))}
++          {recent.length > 0 ? (
++            <AdBanner
++              size="inline"
++              href="https://example.com/sponsor/articles-fellowship"
++              name="学費サポート・給付型奨学金の最新案内"
++              description="締切前の奨学金・給付型プログラムを LINE で受け取る"
++              badge="Sponsored"
++            />
++          ) : null}
++        </main>
++      </div>
++      <FloatingBanner />
++    </>
++  );
+ }
+diff --git a/app/contents/[slug]/ContentDetailClient.tsx b/app/contents/[slug]/ContentDetailClient.tsx
+index ad0bf15..1e00dab 100644
+--- a/app/contents/[slug]/ContentDetailClient.tsx
++++ b/app/contents/[slug]/ContentDetailClient.tsx
+@@ -2,6 +2,7 @@
+ 
+ import Link from "next/link";
+ import { ArrowLeft } from "lucide-react";
++import { AdBanner } from "@/components/AdBanner";
+ import { SaveButton } from "@/components/SaveButton";
+ import { useSavedItems } from "@/components/SavedItemsContext";
+ import type { ContentDetailDto } from "@/lib/content-dto";
+@@ -9,5 +10,12 @@ import { MarkdownContent } from "@/components/MarkdownContent";
+ 
+ export function ContentDetailClient({ item }: { item: ContentDetailDto }) {
+   const { isSaved, toggleSaved } = useSavedItems();
+-  return <article className="max-w-lg mx-auto p-4 pb-24"><div className="flex justify-between"><Link href="/contents" className="p-2"><ArrowLeft/></Link><SaveButton saved={isSaved("content", item.id)} onClick={() => void toggleSaved("content", item.id)}/></div><span className="text-xs font-bold text-orange-600">{item.category.name}</span><h1 className="text-2xl font-bold mt-2">{item.title}</h1>{item.dek ? <p className="text-gray-500 mt-3 text-lg">{item.dek}</p> : null}<div className="mt-7 text-gray-700"><MarkdownContent source={item.body}/></div><div className="flex gap-2 mt-8">{item.relatedActivitySlug ? <Link href={`/activities/${item.relatedActivitySlug}`} className="rounded-xl bg-orange-500 text-white p-3 font-bold">関連する活動を見る</Link> : null}{item.relatedJobSlug ? <Link href={`/jobs/${item.relatedJobSlug}`} className="rounded-xl bg-orange-500 text-white p-3 font-bold">関連する求人を見る</Link> : null}</div></article>;
++  return <><AdBanner
++      size="inline"
++      href="https://example.com/sponsor/school-tuition"
++      name="学費サポート・給付型奨学金の最新案内"
++      description="医学生向け給付型プログラムを LINE で受け取る"
++      badge="Sponsored"
++    />
++    <article className="max-w-lg mx-auto p-4 pb-4"><div className="flex justify-between"><Link href="/contents" className="p-2"><ArrowLeft/></Link><SaveButton saved={isSaved("content", item.id)} onClick={() => void toggleSaved("content", item.id)}/></div><span className="text-xs font-bold text-brand-600">{item.category.name}</span><h1 className="text-2xl font-bold mt-2">{item.title}</h1>{item.dek ? <p className="text-gray-500 mt-3 text-lg">{item.dek}</p> : null}<div className="mt-7 text-gray-700"><MarkdownContent source={item.body}/></div><div className="flex gap-2 mt-8">{item.relatedActivitySlug ? <Link href={`/activities/${item.relatedActivitySlug}`} className="rounded-xl bg-brand-500 text-white p-3 font-bold">関連する活動を見る</Link> : null}{item.relatedJobSlug ? <Link href={`/jobs/${item.relatedJobSlug}`} className="rounded-xl bg-brand-500 text-white p-3 font-bold">関連する求人を見る</Link> : null}</div></article></>;
+ }
+diff --git a/app/globals.css b/app/globals.css
+index 9ffdb25..5278c55 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -5,8 +5,15 @@
+ @tailwind utilities;
+ 
+ :root {
+-  --background: #FFF9FA;
+-  --foreground: #1f2937;
++  /* kakunin の TestAPP 由来 Navy デザインシステム */
++  --background: #F2F4F8;
++  --foreground: #1A1C24;
++  --brand-primary: #1E3A8A;
++  --brand-dark: #11204C;
++  --brand-light: #B9C2DB;
++  --brand-surface: #B9C2DB;
++  --line-brand: #06C755;
++  /* LIFF クロムオフセットと上部 VPN 余白は要件により維持 (navy ヘッダー高) */
+   --hugmeid-nav-top: 52px;
+   --hugmeid-browser-bottom: 64px;
+ }
+diff --git a/app/jobs/JobsPageClient.tsx b/app/jobs/JobsPageClient.tsx
+index f78941d..1bd069e 100644
+--- a/app/jobs/JobsPageClient.tsx
++++ b/app/jobs/JobsPageClient.tsx
+@@ -5,6 +5,8 @@ import { Filter, Search, MapPin, JapaneseYen, Clock, X, Briefcase } from "lucide
+ import Link from "next/link";
+ import { toast } from "sonner";
+ import { useAuth } from "@/components/AuthContext";
++import { AdBanner } from "@/components/AdBanner";
++import { FloatingBanner } from "@/components/FloatingBanner";
+ import { JobFilterModal } from "@/components/JobFilterModal";
+ import { SaveButton } from "@/components/SaveButton";
+ import { useSavedItems } from "@/components/SavedItemsContext";
+@@ -69,11 +71,18 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
+   };
+ 
+   return (
++    <><AdBanner
++        size="header"
++        href="https://example.com/sponsor/jobs-week"
++        name="防衛省・医学生向け合同説明会"
++        description="6/20 オンライン開催・予約優先"
++        badge="Sponsored"
++      />
+     <div className="w-full max-w-lg mx-auto pb-4 animate-fade-in">
+-      <div className="sticky top-[10px] z-30 bg-[#FFF9FA]/90 backdrop-blur-md pt-2 pb-3 -mx-4 px-4 border-b border-orange-100">
++      <div className="sticky top-[10px] z-30 bg-[#F2F4F8]/90 backdrop-blur-md pt-2 pb-3 -mx-4 px-4 border-b border-brand-100">
+         <h2 className="text-xl font-bold text-gray-800 mb-3">求人</h2>
+         <div className="flex gap-2 mb-3">
+-          <div className="flex-1 bg-white rounded-xl shadow-sm border border-orange-100 p-2.5 flex items-center gap-2">
++          <div className="flex-1 bg-white rounded-xl shadow-sm border border-brand-100 p-2.5 flex items-center gap-2">
+             <Search className="text-gray-400 w-4 h-4" />
+             <input
+               type="text"
+@@ -90,11 +99,11 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
+           </div>
+           <button
+             onClick={() => setIsFilterOpen(true)}
+-            className="relative bg-orange-50 p-2.5 rounded-xl border border-orange-100 text-orange-500 hover:bg-orange-100 transition-colors"
++            className="relative bg-brand-50 p-2.5 rounded-xl border border-brand-100 text-brand-500 hover:bg-brand-100 transition-colors"
+           >
+             <Filter className="w-5 h-5" />
+             {activeFilterCount > 0 && (
+-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-orange-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
++              <span className="absolute -top-1 -right-1 w-5 h-5 bg-brand-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                 {activeFilterCount}
+               </span>
+             )}
+@@ -107,7 +116,7 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
+               key={cat}
+               onClick={() => setActiveTab(cat)}
+               className={`shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+-                activeTab === cat ? "bg-orange-500 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
++                activeTab === cat ? "bg-brand-500 text-white shadow-sm" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+               }`}
+             >
+               {cat}
+@@ -120,51 +129,51 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
+ 
+       <div className="space-y-4 px-4 pb-8">
+         {loadError ? (
+-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center mt-4">
+-            <Briefcase className="mx-auto text-orange-200 mb-3" size={40} />
++          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center mt-4">
++            <Briefcase className="mx-auto text-brand-200 mb-3" size={40} />
+             <p className="text-gray-700 font-bold mb-2">求人を取得できませんでした</p>
+             <p className="text-sm text-gray-500">{loadError}</p>
+           </div>
+         ) : filteredJobs.length === 0 ? (
+-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center mt-4">
+-            <Briefcase className="mx-auto text-orange-200 mb-3" size={40} />
++          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center mt-4">
++            <Briefcase className="mx-auto text-brand-200 mb-3" size={40} />
+             <p className="text-gray-700 font-bold mb-2">公開中の求人はまだありません</p>
+             <p className="text-sm text-gray-500 mb-4">条件を変えるか、dev seed の求人データを確認してください。</p>
+             {activeFilterCount > 0 || searchQuery ? (
+-              <button onClick={clearFilters} className="text-orange-500 font-bold hover:text-orange-600">
++              <button onClick={clearFilters} className="text-brand-500 font-bold hover:text-brand-600">
+                 絞り込みをクリア
+               </button>
+             ) : null}
+           </div>
+         ) : (
+           filteredJobs.map((job) => (
+-            <div key={job.id} className="bg-white p-4 rounded-2xl shadow-sm border border-orange-50 relative hover:shadow-md transition-all group">
++            <div key={job.id} className="bg-white p-4 rounded-2xl shadow-sm border border-brand-50 relative hover:shadow-md transition-all group">
+               <SaveButton compact saved={isSaved("job", job.id)} onClick={() => void handleSave(job.id)} />
+ 
+               <div className="flex gap-2 mb-2 flex-wrap">
+-                <span className="text-[10px] font-bold px-2 py-0.5 bg-orange-100 text-orange-600 rounded">{job.category.name}</span>
++                <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-100 text-brand-600 rounded">{job.category.name}</span>
+                 <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded">{job.employmentType.name}</span>
+                 {job.requirements && <span className="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded">{job.requirements}</span>}
+               </div>
+ 
+-              <h4 className="font-bold text-gray-800 leading-snug pr-8 mb-3 group-hover:text-orange-600 transition-colors">{job.title}</h4>
++              <h4 className="font-bold text-gray-800 leading-snug pr-8 mb-3 group-hover:text-brand-600 transition-colors">{job.title}</h4>
+               {job.summary ? <p className="text-xs text-gray-500 mb-3 line-clamp-2">{job.summary}</p> : null}
+ 
+               <div className="space-y-1.5 text-xs text-gray-600 mb-4 bg-gray-50/50 p-3 rounded-xl border border-gray-50">
+-                <div className="flex items-center gap-1.5"><MapPin size={14} className="text-orange-400 shrink-0" /> {job.location ?? "未設定"}</div>
+-                <div className="flex items-center gap-1.5"><JapaneseYen size={14} className="text-orange-400 shrink-0" /> {job.salaryDisplay ?? "未設定"}</div>
+-                <div className="flex items-center gap-1.5"><Clock size={14} className="text-orange-400 shrink-0" /> {job.schedule ?? "未設定"}</div>
++                <div className="flex items-center gap-1.5"><MapPin size={14} className="text-brand-400 shrink-0" /> {job.location ?? "未設定"}</div>
++                <div className="flex items-center gap-1.5"><JapaneseYen size={14} className="text-brand-400 shrink-0" /> {job.salaryDisplay ?? "未設定"}</div>
++                <div className="flex items-center gap-1.5"><Clock size={14} className="text-brand-400 shrink-0" /> {job.schedule ?? "未設定"}</div>
+               </div>
+ 
+               <div className="flex items-center justify-between gap-3">
+                 <div className="flex items-center gap-2 text-xs text-gray-500 min-w-0">
+-                  <div className="w-5 h-5 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center font-bold text-[10px] shrink-0">{job.companyType ?? "求"}</div>
++                  <div className="w-5 h-5 rounded-full bg-brand-100 text-brand-500 flex items-center justify-center font-bold text-[10px] shrink-0">{job.companyType ?? "求"}</div>
+                   <span className="line-clamp-1">{job.companyName ?? "会社名未設定"}</span>
+                 </div>
+                 <Link
+                   href={`/jobs/${job.slug}`}
+                   prefetch={false}
+-                  className="bg-gradient-to-r from-orange-400 to-orange-500 text-white text-xs font-bold px-5 py-2 rounded-full shadow-sm hover:shadow-md hover:from-orange-500 hover:to-orange-600 transition-all active:scale-95 shrink-0"
++                  className="bg-gradient-to-r from-brand-400 to-brand-500 text-white text-xs font-bold px-5 py-2 rounded-full shadow-sm hover:shadow-md hover:from-brand-500 hover:to-brand-600 transition-all active:scale-95 shrink-0"
+                 >
+                   詳細を見る
+                 </Link>
+@@ -176,5 +185,7 @@ export function JobsPageClient({ initialJobs, initialLoadError }: JobsPageClient
+ 
+       <JobFilterModal isOpen={isFilterOpen} onClose={() => setIsFilterOpen(false)} filters={filters} onApplyFilters={setFilters} />
+     </div>
++      <FloatingBanner />
++    </>
+   );
+ }
+diff --git a/app/jobs/[slug]/JobDetailPageClient.tsx b/app/jobs/[slug]/JobDetailPageClient.tsx
+index be310c9..3b8667b 100644
+--- a/app/jobs/[slug]/JobDetailPageClient.tsx
++++ b/app/jobs/[slug]/JobDetailPageClient.tsx
+@@ -70,10 +70,10 @@ export function JobDetailPageClient({ initialJob, initialLoadError }: JobDetailC
+   if (!job || loadError) {
+     return (
+       <div className="w-full max-w-lg mx-auto bg-white min-h-screen animate-slide-in-right p-6 flex flex-col items-center justify-center text-center">
+-        <Briefcase className="text-orange-200 mb-4" size={44} />
++        <Briefcase className="text-brand-200 mb-4" size={44} />
+         <h2 className="text-xl font-bold text-gray-800 mb-2">求人が見つかりません</h2>
+         <p className="text-sm text-gray-500 mb-6">{loadError ?? "この求人は削除されたか、まだ登録されていません。"}</p>
+-        <Link href="/jobs" prefetch={false} className="bg-orange-500 text-white font-bold py-3 px-6 rounded-full hover:bg-orange-600 transition-colors">
++        <Link href="/jobs" prefetch={false} className="bg-brand-500 text-white font-bold py-3 px-6 rounded-full hover:bg-brand-600 transition-colors">
+           求人一覧へ戻る
+         </Link>
+       </div>
+@@ -82,7 +82,7 @@ export function JobDetailPageClient({ initialJob, initialLoadError }: JobDetailC
+ 
+   return (
+     <div className="w-full max-w-lg mx-auto bg-white min-h-screen animate-slide-in-right">
+-      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-orange-50 px-4 py-3 flex items-center justify-between">
++      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-brand-50 px-4 py-3 flex items-center justify-between">
+         <button onClick={() => router.back()} className="p-2 -ml-2 text-gray-500 hover:bg-gray-50 rounded-full transition-colors">
+           <ArrowLeft size={20} />
+         </button>
+@@ -98,34 +98,34 @@ export function JobDetailPageClient({ initialJob, initialLoadError }: JobDetailC
+       <div className="p-4 space-y-6 pb-[calc(7rem+var(--hugmeid-browser-bottom))]">
+         <div>
+           <div className="flex gap-2 mb-3 flex-wrap">
+-            <span className="text-[10px] font-bold px-2 py-0.5 bg-orange-100 text-orange-600 rounded">{job.category.name}</span>
++            <span className="text-[10px] font-bold px-2 py-0.5 bg-brand-100 text-brand-600 rounded">{job.category.name}</span>
+             <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 text-blue-600 rounded">{job.employmentType.name}</span>
+             {job.requirements ? <span className="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded">{job.requirements}</span> : null}
+           </div>
+           <h2 className="text-xl font-bold text-gray-800 leading-snug mb-3">{job.title}</h2>
+           <div className="flex items-center gap-2 text-sm text-gray-500 border-b border-gray-100 pb-4">
+-            <div className="w-6 h-6 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center font-bold text-xs">{job.companyType ?? "求"}</div>
++            <div className="w-6 h-6 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center font-bold text-xs">{job.companyType ?? "求"}</div>
+             <span>{job.companyName ?? "会社名未設定"}</span>
+           </div>
+         </div>
+ 
+         <div className="grid grid-cols-1 gap-2">
+-          <div className="bg-orange-50/50 p-3 rounded-xl flex items-start gap-3">
+-            <JapaneseYen className="text-orange-500 mt-0.5" size={18} />
++          <div className="bg-brand-50/50 p-3 rounded-xl flex items-start gap-3">
++            <JapaneseYen className="text-brand-500 mt-0.5" size={18} />
+             <div>
+               <div className="text-xs text-gray-500 mb-0.5">給与・報酬</div>
+               <div className="text-sm font-bold text-gray-800">{job.salaryDisplay ?? "未設定"}</div>
+             </div>
+           </div>
+-          <div className="bg-orange-50/50 p-3 rounded-xl flex items-start gap-3">
+-            <MapPin className="text-orange-500 mt-0.5" size={18} />
++          <div className="bg-brand-50/50 p-3 rounded-xl flex items-start gap-3">
++            <MapPin className="text-brand-500 mt-0.5" size={18} />
+             <div>
+               <div className="text-xs text-gray-500 mb-0.5">勤務地</div>
+               <div className="text-sm font-bold text-gray-800">{job.location ?? "未設定"}</div>
+             </div>
+           </div>
+-          <div className="bg-orange-50/50 p-3 rounded-xl flex items-start gap-3">
+-            <Clock className="text-orange-500 mt-0.5" size={18} />
++          <div className="bg-brand-50/50 p-3 rounded-xl flex items-start gap-3">
++            <Clock className="text-brand-500 mt-0.5" size={18} />
+             <div>
+               <div className="text-xs text-gray-500 mb-0.5">勤務時間</div>
+               <div className="text-sm font-bold text-gray-800">{job.schedule ?? "未設定"}</div>
+@@ -134,8 +134,8 @@ export function JobDetailPageClient({ initialJob, initialLoadError }: JobDetailC
+         </div>
+ 
+         <div className="space-y-4">
+-          <h3 className="text-base font-bold text-gray-800 flex items-center gap-2 border-b border-orange-100 pb-2">
+-            <span className="w-1.5 h-4 bg-orange-400 rounded-full" />
++          <h3 className="text-base font-bold text-gray-800 flex items-center gap-2 border-b border-brand-100 pb-2">
++            <span className="w-1.5 h-4 bg-brand-400 rounded-full" />
+             募集要項
+           </h3>
+           <div className="text-sm text-gray-600 leading-relaxed space-y-4">
+@@ -169,7 +169,7 @@ export function JobDetailPageClient({ initialJob, initialLoadError }: JobDetailC
+         </div>
+       </div>
+ 
+-      <div className="fixed bottom-[var(--hugmeid-browser-bottom)] left-0 right-0 bg-white border-t border-orange-100 p-3 pb-safe z-40 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
++      <div className="fixed bottom-[var(--hugmeid-browser-bottom)] left-0 right-0 bg-white border-t border-brand-100 p-3 z-40 shadow-[0_-10px_20px_rgba(0,0,0,0.03)]">
+         <div className="max-w-lg mx-auto flex gap-3">
+           <SaveButton saved={isSaved("job", job.id)} onClick={() => void handleSave()} />
+           <button
+diff --git a/app/layout.tsx b/app/layout.tsx
+index eb3e7bb..27bae62 100644
+--- a/app/layout.tsx
++++ b/app/layout.tsx
+@@ -5,15 +5,17 @@ import { siteConfig } from "@/lib/site";
+ 
+ export const dynamic = "force-dynamic";
+ 
++// メタデータ用の表示ラベル (UI ヘッダーや slog 41 など製品面のメタ参照)。
++const metaAppName = "Hugmeid";
+ export const metadata: Metadata = {
+   metadataBase: new URL(siteConfig.siteUrl),
+-  title: siteConfig.name,
++  title: metaAppName,
+   description: siteConfig.description,
+   openGraph: {
+-    title: siteConfig.name,
++    title: metaAppName,
+     description: siteConfig.description,
+     url: siteConfig.siteUrl,
+-    siteName: siteConfig.name,
++    siteName: metaAppName,
+     locale: "ja_JP",
+     type: "website",
+   },
+diff --git a/app/profile/LineFriendshipStatus.tsx b/app/profile/LineFriendshipStatus.tsx
+index 2afd9d2..89cfb45 100644
+--- a/app/profile/LineFriendshipStatus.tsx
++++ b/app/profile/LineFriendshipStatus.tsx
+@@ -7,5 +7,5 @@ export function LineFriendshipStatus() {
+   const [state, setState] = useState<"loading" | "friend" | "not-friend" | "unavailable">("loading");
+   const refresh = async () => { try { const result = await getLineFriendship(); setState(result === null ? "unavailable" : result ? "friend" : "not-friend"); } catch { setState("unavailable"); } };
+   useEffect(() => { void refresh(); }, []);
+-  return <div className="bg-white rounded-2xl border p-4"><h3 className="font-bold">LINE友だち状態</h3><p className="text-sm text-gray-500 mt-1">{state === "loading" ? "確認中..." : state === "friend" ? "友だち追加済み" : state === "not-friend" ? "未追加" : "この環境では確認できません"}</p>{state === "not-friend" ? <button onClick={() => void requestLineFriendship().then(refresh)} className="mt-3 rounded-full bg-[#06C755] text-white px-4 py-2 text-sm font-bold">友だち追加</button> : null}{state === "unavailable" ? <button onClick={() => void refresh()} className="mt-3 text-sm text-orange-600">再確認</button> : null}</div>;
++  return <div className="bg-white rounded-2xl border p-4"><h3 className="font-bold">LINE友だち状態</h3><p className="text-sm text-gray-500 mt-1">{state === "loading" ? "確認中..." : state === "friend" ? "友だち追加済み" : state === "not-friend" ? "未追加" : "この環境では確認できません"}</p>{state === "not-friend" ? <button onClick={() => void requestLineFriendship().then(refresh)} className="mt-3 rounded-full bg-[#06C755] text-white px-4 py-2 text-sm font-bold">友だち追加</button> : null}{state === "unavailable" ? <button onClick={() => void refresh()} className="mt-3 text-sm text-brand-600">再確認</button> : null}</div>;
+ }
+diff --git a/app/profile/ProfilePageClient.tsx b/app/profile/ProfilePageClient.tsx
+index 0b757e1..bfe2b00 100644
+--- a/app/profile/ProfilePageClient.tsx
++++ b/app/profile/ProfilePageClient.tsx
+@@ -17,10 +17,10 @@ export function ProfilePageClient() {
+   if (!isLoggedIn) {
+     return (
+       <div className="w-full max-w-lg mx-auto p-4 flex flex-col items-center justify-center min-h-[60vh]">
+-        <User size={48} className="text-orange-200 mb-4" />
++        <User size={48} className="text-brand-200 mb-4" />
+         <h2 className="text-xl font-bold text-gray-800 mb-2">マイページ</h2>
+         <p className="text-sm text-gray-500 mb-6 text-center">プロフィールや設定を確認するにはログインが必要です</p>
+-        <button onClick={openLoginModal} className="bg-orange-500 text-white font-bold py-3 px-8 rounded-full shadow-sm hover:bg-orange-600 transition-colors">LINEでログインする</button>
++        <button onClick={openLoginModal} className="bg-brand-500 text-white font-bold py-3 px-8 rounded-full shadow-sm hover:bg-brand-600 transition-colors">LINEでログインする</button>
+       </div>
+     );
+   }
+@@ -30,34 +30,34 @@ export function ProfilePageClient() {
+   const yearLabel = me?.graduationYear ? `${me.graduationYear}年卒` : "";
+ 
+   return (
+-    <div className="w-full max-w-lg mx-auto bg-[#FFF9FA] min-h-screen animate-slide-in-bottom pb-20">
+-      <div className="bg-white px-6 py-8 border-b border-orange-100 shadow-sm relative">
++    <div className="w-full max-w-lg mx-auto bg-[#F2F4F8] min-h-screen animate-slide-in-bottom pb-20">
++      <div className="bg-white px-6 py-8 border-b border-brand-100 shadow-sm relative">
+         <div className="flex flex-col items-center">
+-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-orange-300 to-orange-500 flex items-center justify-center text-white font-bold text-3xl shadow-md border-4 border-white mb-3">
++          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-brand-300 to-brand-500 flex items-center justify-center text-white font-bold text-3xl shadow-md border-4 border-white mb-3">
+             {universityLabel[0] || "医"}
+           </div>
+           <h2 className="text-xl font-bold text-gray-800">{me?.isProfileComplete ? `${universityLabel} ${yearLabel}` : "医学生"}</h2>
+-          <p className="text-xs text-gray-500 mt-1 font-medium bg-orange-50 px-3 py-1 rounded-full border border-orange-100">ID: {me?.lineUidMasked}</p>
++          <p className="text-xs text-gray-500 mt-1 font-medium bg-brand-50 px-3 py-1 rounded-full border border-brand-100">ID: {me?.lineUidMasked}</p>
+           {!me?.isProfileComplete && (
+-            <button onClick={() => router.push("/register")} className="mt-4 flex items-center gap-2 bg-orange-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-orange-600 active:scale-95 transition-all">
++            <button onClick={() => router.push("/register")} className="mt-4 flex items-center gap-2 bg-brand-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-brand-600 active:scale-95 transition-all">
+               <Edit size={14} /> プロフィールを登録する
+             </button>
+           )}
+         </div>
+         {me?.isProfileComplete && (
+-          <button onClick={() => router.push("/profile/edit")} className="absolute top-4 right-4 p-2 text-gray-400 hover:text-orange-500 transition-colors bg-gray-50 rounded-full"><Edit size={20} /></button>
++          <button onClick={() => router.push("/profile/edit")} className="absolute top-4 right-4 p-2 text-gray-400 hover:text-brand-500 transition-colors bg-gray-50 rounded-full"><Edit size={20} /></button>
+         )}
+       </div>
+ 
+       <div className="p-4 space-y-4 -mt-4">
+-        <div className="bg-white rounded-2xl border border-orange-100 p-4">
+-          <p className="text-xs font-bold text-orange-600">プロフィール完成度</p>
+-          <div className="h-2 bg-gray-100 rounded-full mt-2 overflow-hidden"><div className={`h-full bg-orange-500 ${me?.isProfileComplete ? "w-full" : "w-2/5"}`} /></div>
++        <div className="bg-white rounded-2xl border border-brand-100 p-4">
++          <p className="text-xs font-bold text-brand-600">プロフィール完成度</p>
++          <div className="h-2 bg-gray-100 rounded-full mt-2 overflow-hidden"><div className={`h-full bg-brand-500 ${me?.isProfileComplete ? "w-full" : "w-2/5"}`} /></div>
+           <p className="text-sm text-gray-600 mt-2">{me?.isProfileComplete ? "マッチングに必要な基本情報が揃っています" : "大学・卒業年度などを登録すると、より合う情報を表示できます"}</p>
+         </div>
+-        <div className="bg-white rounded-2xl shadow-sm border border-orange-50 overflow-hidden">
+-          <div className="bg-orange-50/50 px-4 py-3 border-b border-orange-100">
+-            <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5"><User size={16} className="text-orange-500" /> 基本情報</h3>
++        <div className="bg-white rounded-2xl shadow-sm border border-brand-50 overflow-hidden">
++          <div className="bg-brand-50/50 px-4 py-3 border-b border-brand-100">
++            <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5"><User size={16} className="text-brand-500" /> 基本情報</h3>
+           </div>
+           <div className="divide-y divide-gray-50">
+             {me?.isProfileComplete && (
+@@ -98,16 +98,16 @@ export function ProfilePageClient() {
+             )}
+           </div>
+         </div>
+-        <div className="bg-white rounded-2xl shadow-sm border border-orange-50 overflow-hidden divide-y divide-gray-50">
+-          <button onClick={() => router.push("/profile/saved")} className="w-full flex items-center justify-between p-4 hover:bg-orange-50/50 transition-colors group">
+-            <div className="flex items-center gap-3"><Bookmark size={18} className="text-gray-400 group-hover:text-orange-500"/><span className="text-sm font-bold text-gray-700">保存済み</span></div><ChevronRight size={16} className="text-gray-300"/>
++        <div className="bg-white rounded-2xl shadow-sm border border-brand-50 overflow-hidden divide-y divide-gray-50">
++          <button onClick={() => router.push("/profile/saved")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
++            <div className="flex items-center gap-3"><Bookmark size={18} className="text-gray-400 group-hover:text-brand-500"/><span className="text-sm font-bold text-gray-700">保存済み</span></div><ChevronRight size={16} className="text-gray-300"/>
+           </button>
+-          <button onClick={() => router.push("/profile/notifications")} className="w-full flex items-center justify-between p-4 hover:bg-orange-50/50 transition-colors group">
+-            <div className="flex items-center gap-3"><Bell size={18} className="text-gray-400 group-hover:text-orange-500 transition-colors" /><span className="text-sm font-bold text-gray-700">通知設定</span></div>
++          <button onClick={() => router.push("/profile/notifications")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
++            <div className="flex items-center gap-3"><Bell size={18} className="text-gray-400 group-hover:text-brand-500 transition-colors" /><span className="text-sm font-bold text-gray-700">通知設定</span></div>
+             <ChevronRight size={16} className="text-gray-300" />
+           </button>
+-          <button onClick={() => router.push("/connect")} className="w-full flex items-center justify-between p-4 hover:bg-orange-50/50 transition-colors group">
+-            <div className="flex items-center gap-3"><HelpCircle size={18} className="text-gray-400 group-hover:text-orange-500 transition-colors" /><span className="text-sm font-bold text-gray-700">よくある質問 / お問い合わせ</span></div>
++          <button onClick={() => router.push("/connect")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
++            <div className="flex items-center gap-3"><HelpCircle size={18} className="text-gray-400 group-hover:text-brand-500 transition-colors" /><span className="text-sm font-bold text-gray-700">よくある質問 / お問い合わせ</span></div>
+             <ChevronRight size={16} className="text-gray-300" />
+           </button>
+         </div>
+diff --git a/app/profile/edit/ProfileEditPageClient.tsx b/app/profile/edit/ProfileEditPageClient.tsx
+index c4e6392..b4b1cb3 100644
+--- a/app/profile/edit/ProfileEditPageClient.tsx
++++ b/app/profile/edit/ProfileEditPageClient.tsx
+@@ -95,18 +95,18 @@ export function ProfileEditPageClient() {
+   };
+ 
+   if (!hydrated) {
+-    return <div className="min-h-screen bg-[#FFF9FA]" />;
++    return <div className="min-h-screen bg-[#F2F4F8]" />;
+   }
+ 
+   if (!isLoggedIn) {
+     return (
+-      <div className="min-h-screen bg-[#FFF9FA] pb-20">
++      <div className="min-h-screen bg-[#F2F4F8] pb-20">
+         <div className="w-full max-w-lg mx-auto px-4 py-10">
+-          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-orange-500"><ArrowLeft size={24} /></button>
+-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center shadow-sm">
++          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
++          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center shadow-sm">
+             <h1 className="text-lg font-bold text-gray-800 mb-2">プロフィール編集</h1>
+             <p className="text-sm text-gray-500 mb-6">プロフィールを編集するにはログインが必要です。</p>
+-            <button onClick={openLoginModal} className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-orange-600">
++            <button onClick={openLoginModal} className="w-full rounded-xl bg-brand-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-600">
+               LINEでログインする
+             </button>
+           </div>
+@@ -117,16 +117,16 @@ export function ProfileEditPageClient() {
+ 
+   if (!options) {
+     return (
+-      <div className="min-h-screen bg-[#FFF9FA] pb-20">
++      <div className="min-h-screen bg-[#F2F4F8] pb-20">
+         <div className="w-full max-w-lg mx-auto px-4 py-10">
+-          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-orange-500"><ArrowLeft size={24} /></button>
+-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center shadow-sm">
++          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
++          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center shadow-sm">
+             <h1 className="text-lg font-bold text-gray-800 mb-2">プロフィール編集</h1>
+             <p className="text-sm text-gray-500 mb-6">
+               {optionsLoading ? "プロフィール選択肢を読み込んでいます。" : optionsError ?? "プロフィール選択肢を読み込めませんでした。"}
+             </p>
+             {!optionsLoading ? (
+-              <button onClick={() => void loadOptions()} className="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-orange-600">
++              <button onClick={() => void loadOptions()} className="w-full rounded-xl bg-brand-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-600">
+                 再読み込み
+               </button>
+             ) : null}
+@@ -137,51 +137,51 @@ export function ProfileEditPageClient() {
+   }
+ 
+   return (
+-    <div className="min-h-screen bg-[#FFF9FA] pb-20">
++    <div className="min-h-screen bg-[#F2F4F8] pb-20">
+       <div className="w-full max-w-lg mx-auto">
+-        <div className="sticky top-[110px] z-30 bg-white border-b border-orange-100 px-4 py-4 flex items-center gap-3 shadow-sm">
+-          <button onClick={() => router.push("/profile")} className="text-gray-600 hover:text-orange-500"><ArrowLeft size={24} /></button>
++        <div className="sticky top-[110px] z-30 bg-white border-b border-brand-100 px-4 py-4 flex items-center gap-3 shadow-sm">
++          <button onClick={() => router.push("/profile")} className="text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
+           <h1 className="text-lg font-bold text-gray-800 flex-1">プロフィール編集</h1>
+-          <button onClick={handleSave} disabled={saving || !profile.universityId || !profile.graduationYear} className="flex items-center gap-1.5 bg-orange-500 disabled:bg-gray-300 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-orange-600 active:scale-95 transition-all"><Save size={16} /> {saving ? "保存中" : "保存"}</button>
++          <button onClick={handleSave} disabled={saving || !profile.universityId || !profile.graduationYear} className="flex items-center gap-1.5 bg-brand-500 disabled:bg-gray-300 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-brand-600 active:scale-95 transition-all"><Save size={16} /> {saving ? "保存中" : "保存"}</button>
+         </div>
+         <div className="p-4 space-y-6 animate-fade-in">
+-          <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
++          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
+             <label className="text-xs font-bold text-gray-500 mb-3 block">性別</label>
+             <div className="grid grid-cols-2 gap-2">
+               {options.genders.map((opt) => (
+-                <button key={opt} onClick={() => setProfile((prev) => ({ ...prev, gender: opt }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.gender === opt ? "bg-orange-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"}`}>{opt}</button>
++                <button key={opt} onClick={() => setProfile((prev) => ({ ...prev, gender: opt }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.gender === opt ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{opt}</button>
+               ))}
+             </div>
+           </div>
+-          <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
++          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
+             <label className="text-xs font-bold text-gray-500 mb-3 block">卒業年度</label>
+             <div className="grid grid-cols-2 gap-2">
+               {options.graduationYears.map((year) => (
+-                <button key={year} onClick={() => setProfile((prev) => ({ ...prev, graduationYear: year }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.graduationYear === year ? "bg-orange-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"}`}>{year}年卒</button>
++                <button key={year} onClick={() => setProfile((prev) => ({ ...prev, graduationYear: year }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.graduationYear === year ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{year}年卒</button>
+               ))}
+             </div>
+           </div>
+-          <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
++          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
+             <label className="text-xs font-bold text-gray-500 mb-3 block">大学名</label>
+             <div className="grid grid-cols-1 gap-2">
+               {options.universities.map((university) => (
+-                <button key={university.id} onClick={() => setProfile((prev) => ({ ...prev, universityId: university.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium text-left transition-all ${profile.universityId === university.id ? "bg-orange-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"}`}>{university.name}</button>
++                <button key={university.id} onClick={() => setProfile((prev) => ({ ...prev, universityId: university.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium text-left transition-all ${profile.universityId === university.id ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{university.name}</button>
+               ))}
+             </div>
+           </div>
+-          <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
++          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
+             <label className="text-xs font-bold text-gray-500 mb-3 block">部活・サークル（任意）</label>
+             <div className="grid grid-cols-2 gap-2">
+               {options.clubs.map((club) => (
+-                <button key={club.id} onClick={() => setProfile((prev) => ({ ...prev, clubIds: prev.clubIds.includes(club.id) ? [] : [club.id] }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.clubIds.includes(club.id) ? "bg-orange-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"}`}>{club.name}</button>
++                <button key={club.id} onClick={() => setProfile((prev) => ({ ...prev, clubIds: prev.clubIds.includes(club.id) ? [] : [club.id] }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.clubIds.includes(club.id) ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{club.name}</button>
+               ))}
+             </div>
+           </div>
+-          <div className="bg-white rounded-xl p-4 shadow-sm border border-orange-50">
++          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
+             <label className="text-xs font-bold text-gray-500 mb-3 block">希望診療科（任意）</label>
+             <div className="grid grid-cols-2 gap-2">
+               {options.specialties.map((specialty) => (
+-                <button key={specialty.id} onClick={() => setProfile((prev) => ({ ...prev, desiredSpecialtyId: specialty.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.desiredSpecialtyId === specialty.id ? "bg-orange-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-orange-50 border border-gray-100"}`}>{specialty.name}</button>
++                <button key={specialty.id} onClick={() => setProfile((prev) => ({ ...prev, desiredSpecialtyId: specialty.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.desiredSpecialtyId === specialty.id ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{specialty.name}</button>
+               ))}
+             </div>
+           </div>
+diff --git a/app/profile/notifications/NotificationSettingsClient.tsx b/app/profile/notifications/NotificationSettingsClient.tsx
+index 3c8dd9f..f92e1bb 100644
+--- a/app/profile/notifications/NotificationSettingsClient.tsx
++++ b/app/profile/notifications/NotificationSettingsClient.tsx
+@@ -11,5 +11,5 @@ export function NotificationSettingsClient() {
+   useEffect(() => { void (async () => { try { const response = await fetch("/api/me/notification-settings", { cache: "no-store" }); setSettings((await readRequiredApiJson<Success>(response, "通知設定を取得できませんでした")).item); } catch (caught) { setError(caught instanceof Error ? caught.message : "通知設定を取得できませんでした"); } })(); }, []);
+   const save = async () => { if (!settings) return; setSaving(true); try { const response = await fetch("/api/me/notification-settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(settings) }); setSettings((await readRequiredApiJson<Success>(response, "通知設定を保存できませんでした")).item); toast.success("通知の希望設定を保存しました"); } catch (caught) { toast.error(caught instanceof Error ? caught.message : "保存できませんでした"); } finally { setSaving(false); } };
+   if (error) return <div className="max-w-lg mx-auto p-4 text-red-700">{error}</div>; if (!settings) return <div className="max-w-lg mx-auto p-4">読み込み中...</div>;
+-  return <div className="max-w-lg mx-auto p-4 pb-24"><h1 className="text-2xl font-bold">通知の希望設定</h1><p className="text-sm text-gray-500 mt-2">希望を保存できます。LINEへの自動配信はまだ開始していません。</p><div className="mt-5 space-y-3 bg-white border rounded-2xl p-4">{[["classReminderEnabled","授業前のお知らせ"],["taskDueReminderEnabled","課題期限のお知らせ"],["classChangeNotificationEnabled","授業変更のお知らせ"]].map(([key,label]) => <label key={key} className="flex justify-between py-2"><span>{label}</span><input type="checkbox" checked={Boolean(settings[key as keyof NotificationSettingsDto])} onChange={(event) => setSettings({ ...settings, [key]: event.target.checked })}/></label>)}<label className="block text-sm">授業の何分前<input type="number" min={0} max={1440} value={settings.classReminderMinutesBefore} onChange={(event) => setSettings({ ...settings, classReminderMinutesBefore: Number(event.target.value) })} className="ml-3 border rounded p-1 w-20"/></label><label className="block text-sm">課題の何日前<input type="number" min={0} max={30} value={settings.taskDueReminderDaysBefore} onChange={(event) => setSettings({ ...settings, taskDueReminderDaysBefore: Number(event.target.value) })} className="ml-3 border rounded p-1 w-20"/></label></div><button disabled={saving} onClick={() => void save()} className="w-full mt-4 rounded-xl bg-orange-500 text-white font-bold p-3 disabled:opacity-50">保存する</button></div>;
++  return <div className="max-w-lg mx-auto p-4 pb-24"><h1 className="text-2xl font-bold">通知の希望設定</h1><p className="text-sm text-gray-500 mt-2">希望を保存できます。LINEへの自動配信はまだ開始していません。</p><div className="mt-5 space-y-3 bg-white border rounded-2xl p-4">{[["classReminderEnabled","授業前のお知らせ"],["taskDueReminderEnabled","課題期限のお知らせ"],["classChangeNotificationEnabled","授業変更のお知らせ"]].map(([key,label]) => <label key={key} className="flex justify-between py-2"><span>{label}</span><input type="checkbox" checked={Boolean(settings[key as keyof NotificationSettingsDto])} onChange={(event) => setSettings({ ...settings, [key]: event.target.checked })}/></label>)}<label className="block text-sm">授業の何分前<input type="number" min={0} max={1440} value={settings.classReminderMinutesBefore} onChange={(event) => setSettings({ ...settings, classReminderMinutesBefore: Number(event.target.value) })} className="ml-3 border rounded p-1 w-20"/></label><label className="block text-sm">課題の何日前<input type="number" min={0} max={30} value={settings.taskDueReminderDaysBefore} onChange={(event) => setSettings({ ...settings, taskDueReminderDaysBefore: Number(event.target.value) })} className="ml-3 border rounded p-1 w-20"/></label></div><button disabled={saving} onClick={() => void save()} className="w-full mt-4 rounded-xl bg-brand-500 text-white font-bold p-3 disabled:opacity-50">保存する</button></div>;
+ }
+diff --git a/app/profile/saved/ProfileSavedClient.tsx b/app/profile/saved/ProfileSavedClient.tsx
+index 488b470..d2f4659 100644
+--- a/app/profile/saved/ProfileSavedClient.tsx
++++ b/app/profile/saved/ProfileSavedClient.tsx
+@@ -2,16 +2,110 @@
+ 
+ import Link from "next/link";
+ import { Bookmark, Trash2 } from "lucide-react";
++import { useAuth } from "@/components/AuthContext";
+ import { useSavedItems } from "@/components/SavedItemsContext";
+ import { savedItemEntityId, type SavedItemDto } from "@/lib/saved-items";
+ 
++/**
++ * kakunin /saved/page.tsx のクロス・カテゴリー UI を移植:
++ * - 保存済み一覧のカードにアイコン枠 + タイプラベルバッジ + メタ行を追加。
++ * - 未ログイン時は大型プロンプトとログインボタンを表示する。
++ * - ログイン後の空状態は独立したカード UI に。
++ */
+ function display(item: SavedItemDto) {
+-  if (item.type === "job") return { title: item.job.title, subtitle: item.job.companyName ?? "求人", href: `/jobs/${item.job.slug}` };
+-  if (item.type === "activity") return { title: item.activity.title, subtitle: item.activity.hostName, href: `/activities/${item.activity.slug}` };
+-  return { title: item.content.title, subtitle: item.content.category.name, href: `/contents/${item.content.slug}` };
++  if (item.type === "job")
++    return { title: item.job.title, subtitle: item.job.companyName ?? "求人", meta: item.job.location ?? "", href: `/jobs/${item.job.slug}` };
++  if (item.type === "activity")
++    return { title: item.activity.title, subtitle: item.activity.hostName, meta: item.activity.location ?? "", href: `/activities/${item.activity.slug}` };
++  return { title: item.content.title, subtitle: item.content.category.name, meta: "", href: `/contents/${item.content.slug}` };
++}
++
++function typeMeta(item: SavedItemDto) {
++  if (item.type === "job") return { label: "求人", icon: "💼" };
++  if (item.type === "activity") return { label: "課外活動", icon: "🎯" };
++  return { label: "コンテンツ", icon: "📰" };
+ }
+ 
+ export function ProfileSavedClient() {
++  const { isLoggedIn, openLoginModal } = useAuth();
+   const { savedItems, hydrated, syncing, error, removeSaved } = useSavedItems();
+-  return <div className="max-w-lg mx-auto p-4 pb-24"><h1 className="text-2xl font-bold">保存済み</h1><p className="text-sm text-gray-500 mt-1">求人・課外活動・コンテンツをまとめて確認</p><div className="mt-5 space-y-3">{!hydrated || syncing ? <p>読み込み中...</p> : error ? <p className="bg-red-50 text-red-700 p-4 rounded-xl">{error}</p> : savedItems.length === 0 ? <div className="bg-white border rounded-2xl p-8 text-center"><Bookmark className="mx-auto text-orange-200"/><p className="mt-3 text-gray-500">保存済みアイテムはありません</p></div> : savedItems.map((item) => { const info = display(item); const id = savedItemEntityId(item); return <article key={`${item.type}:${id}`} className="bg-white border rounded-2xl p-4 flex gap-3"><Link href={info.href} className="flex-1"><span className="text-xs text-orange-600">{item.type === "job" ? "求人" : item.type === "activity" ? "課外活動" : "コンテンツ"}</span><h2 className="font-bold">{info.title}</h2><p className="text-sm text-gray-500">{info.subtitle}</p></Link><button aria-label="保存を解除" onClick={() => void removeSaved(item.type, id)}><Trash2 className="text-gray-400" size={18}/></button></article>; })}</div></div>;
++
++  if (!isLoggedIn) {
++    return (
++      <div className="w-full max-w-lg mx-auto p-4 flex flex-col items-center justify-center min-h-[60vh]">
++        <Bookmark size={48} className="text-brand-light mb-4" />
++        <h2 className="text-xl font-bold text-gray-800 mb-2">保存機能</h2>
++        <p className="text-sm text-gray-500 mb-6 text-center">
++          保存した求人や活動・記事を見るにはログインが必要です
++        </p>
++        <button
++          onClick={openLoginModal}
++          className="bg-brand-500 text-white font-bold py-3 px-8 rounded-full shadow-sm hover:bg-brand-600 transition-colors"
++        >
++          ログインする
++        </button>
++      </div>
++    );
++  }
++
++  const resolved = savedItems.map((item) => {
++    const info = display(item);
++    const id = savedItemEntityId(item);
++    return { item, info, id, type: typeMeta(item) };
++  });
++
++  return (
++    <div className="w-full max-w-lg mx-auto pb-4 animate-fade-in">
++      <div className="sticky top-[calc(var(--hugmeid-nav-top,52px)+48px)] z-30 bg-brand-50/90 backdrop-blur-md pt-4 pb-3 px-4 border-b border-brand-light">
++        <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
++          <Bookmark className="text-brand-500" /> 保存済み
++        </h2>
++        <p className="text-xs text-gray-500 mt-1">求人・課外活動・コンテンツをまとめて確認</p>
++      </div>
++
++      <div className="px-4 pt-6 space-y-4">
++        {!hydrated || syncing ? (
++          <div className="text-center text-sm text-gray-500">読み込み中...</div>
++        ) : error ? (
++          <p className="bg-red-50 text-red-700 p-4 rounded-xl">{error}</p>
++        ) : resolved.length === 0 ? (
++          <div className="bg-white rounded-2xl border border-brand-light p-8 text-center">
++            <Bookmark className="mx-auto text-brand-light mb-3" size={40} />
++            <p className="font-bold text-gray-800 mb-2">保存済みアイテムはまだありません</p>
++            <p className="text-sm text-gray-500">記事・求人・活動詳細から保存すると、ここに一覧表示されます。</p>
++          </div>
++        ) : (
++          resolved.map(({ item, info, id, type }) => (
++            <article
++              key={`${item.type}:${id}`}
++              className="bg-white rounded-2xl border border-brand-50 p-4 shadow-sm flex items-start gap-3"
++            >
++              <div className="w-11 h-11 rounded-xl bg-brand-50 text-brand-500 flex items-center justify-center shrink-0 text-lg">
++                <span aria-hidden>{type.icon}</span>
++              </div>
++              <div className="min-w-0 flex-1">
++                <div className="flex items-center gap-2 mb-1">
++                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-brand-light/40 text-brand-700">
++                    {type.label}
++                  </span>
++                </div>
++                <Link href={info.href} className="font-bold text-gray-800 hover:text-brand-700 transition-colors block line-clamp-2">
++                  {info.title}
++                </Link>
++                <p className="text-sm text-gray-500 mt-1">{info.subtitle}</p>
++                {info.meta ? <p className="text-xs text-gray-400 mt-1">{info.meta}</p> : null}
++              </div>
++              <button
++                aria-label="保存を解除"
++                onClick={() => void removeSaved(item.type, id)}
++                className="text-gray-300 hover:text-red-500 transition-colors"
++              >
++                <Trash2 size={18} />
++              </button>
++            </article>
++          ))
++        )}
++      </div>
++    </div>
++  );
+ }
+diff --git a/app/register/RegisterPageClient.tsx b/app/register/RegisterPageClient.tsx
+index 0139028..287a1c4 100644
+--- a/app/register/RegisterPageClient.tsx
++++ b/app/register/RegisterPageClient.tsx
+@@ -146,42 +146,42 @@ export function RegisterPageClient() {
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white flex flex-col">
++    <div className="min-h-screen bg-gradient-to-b from-brand-50 to-white flex flex-col">
+       <div className="w-full max-w-lg mx-auto p-6 flex-1 flex flex-col animate-fade-in">
+         <div className="mb-8">
+           <div className="flex items-center justify-between mb-2">
+             <span className="text-xs font-semibold text-gray-500">STEP {step} / 5</span>
+-            <span className="text-xs font-semibold text-orange-500">{Math.round((step / 5) * 100)}%</span>
++            <span className="text-xs font-semibold text-brand-500">{Math.round((step / 5) * 100)}%</span>
+           </div>
+           <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+-            <div className="h-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500 ease-out rounded-full" style={{ width: `${(step / 5) * 100}%` }} />
++            <div className="h-full bg-gradient-to-r from-brand-400 to-brand-500 transition-all duration-500 ease-out rounded-full" style={{ width: `${(step / 5) * 100}%` }} />
+           </div>
+         </div>
+         <div className="text-center mb-8">
+-          <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-orange-400 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg"><Icon className="text-white" size={32} strokeWidth={2} /></div>
++          <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-brand-400 to-brand-500 rounded-2xl flex items-center justify-center shadow-lg"><Icon className="text-white" size={32} strokeWidth={2} /></div>
+           <h2 className="text-xl font-bold text-gray-800 leading-tight mb-2">{currentStep.title}</h2>
+-          {currentStep.optional ? <p className="text-xs text-orange-500 mt-2">※ スキップ可能</p> : null}
++          {currentStep.optional ? <p className="text-xs text-brand-500 mt-2">※ スキップ可能</p> : null}
+         </div>
+ 
+         <div className="flex-1 space-y-3 mb-8">
+           {optionsLoading ? (
+-            <div className="rounded-xl border border-orange-100 bg-white p-5 text-center text-sm font-medium text-gray-500">
++            <div className="rounded-xl border border-brand-100 bg-white p-5 text-center text-sm font-medium text-gray-500">
+               プロフィール選択肢を読み込んでいます
+             </div>
+           ) : optionsError ? (
+             <div className="rounded-xl border border-red-100 bg-white p-5 text-center">
+               <p className="mb-3 text-sm font-bold text-gray-800">プロフィール選択肢を読み込めませんでした</p>
+               <p className="mb-4 text-xs text-gray-500">{optionsError}</p>
+-              <button onClick={() => void loadOptions()} className="rounded-full bg-orange-500 px-5 py-2 text-xs font-bold text-white hover:bg-orange-600">
++              <button onClick={() => void loadOptions()} className="rounded-full bg-brand-500 px-5 py-2 text-xs font-bold text-white hover:bg-brand-600">
+                 再読み込み
+               </button>
+             </div>
+           ) : (currentStep.options as Option[]).map((option) => (
+-            <button key={option.id} onClick={() => selectOption(option)} className={`w-full p-4 rounded-xl border-2 transition-all text-left font-medium ${isSelected(option) ? "border-orange-500 bg-orange-50 text-orange-700 shadow-md" : "border-gray-200 bg-white text-gray-700 hover:border-orange-200 hover:bg-orange-50/50"}`}>
++            <button key={option.id} onClick={() => selectOption(option)} className={`w-full p-4 rounded-xl border-2 transition-all text-left font-medium ${isSelected(option) ? "border-brand-500 bg-brand-50 text-brand-700 shadow-md" : "border-gray-200 bg-white text-gray-700 hover:border-brand-200 hover:bg-brand-50/50"}`}>
+               <div className="flex items-center justify-between">
+                 <span>{option.name}</span>
+                 {isSelected(option) && (
+-                  <div className="w-6 h-6 rounded-full bg-orange-500 flex items-center justify-center">
++                  <div className="w-6 h-6 rounded-full bg-brand-500 flex items-center justify-center">
+                     <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                   </div>
+                 )}
+@@ -191,7 +191,7 @@ export function RegisterPageClient() {
+         </div>
+         <div className="flex gap-3">
+           {step > 1 && <button onClick={() => setStep(step - 1)} className="flex-1 py-3.5 rounded-xl border-2 border-gray-200 bg-white text-gray-700 font-bold hover:bg-gray-50 transition-colors">戻る</button>}
+-          <button onClick={handleNext} disabled={!canProceed() || saving} className={`flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${canProceed() && !saving ? "bg-gradient-to-r from-orange-400 to-orange-500 text-white shadow-md hover:shadow-lg active:scale-95" : "bg-gray-200 text-gray-400 cursor-not-allowed"}`}>
++          <button onClick={handleNext} disabled={!canProceed() || saving} className={`flex-1 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 transition-all ${canProceed() && !saving ? "bg-gradient-to-r from-brand-400 to-brand-500 text-white shadow-md hover:shadow-lg active:scale-95" : "bg-gray-200 text-gray-400 cursor-not-allowed"}`}>
+             {saving ? "保存中..." : step === 5 ? "登録完了" : "次へ"}{step < 5 && <ChevronRight size={18} />}
+           </button>
+         </div>
+diff --git a/app/school/SchoolClassDetailView.tsx b/app/school/SchoolClassDetailView.tsx
+index 0d92938..a81070e 100644
+--- a/app/school/SchoolClassDetailView.tsx
++++ b/app/school/SchoolClassDetailView.tsx
+@@ -46,16 +46,16 @@ export function SchoolClassDetailView({
+         </div>
+ 
+         <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+-          <h3 className="font-bold text-gray-800 mb-2 flex items-center gap-2"><BookOpen size={18} className="text-orange-400" /> この授業で次に接続するもの</h3>
++          <h3 className="font-bold text-gray-800 mb-2 flex items-center gap-2"><BookOpen size={18} className="text-brand-400" /> この授業で次に接続するもの</h3>
+           <p className="text-sm text-gray-500 leading-relaxed">Zoom URL、課題、個人メモ、タグは次のバックエンドAPI接続で扱います。</p>
+           <div className="mt-4">
+             {!isLoggedIn ? (
+-              <button onClick={onLogin} className="w-full py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold">ログインして時間割に追加</button>
++              <button onClick={onLogin} className="w-full py-2.5 rounded-xl bg-brand-500 text-white text-sm font-bold">ログインして時間割に追加</button>
+             ) : (
+               <button
+                 onClick={onToggleClass}
+                 disabled={isMutating}
+-                className={`w-full py-2.5 rounded-xl text-sm font-bold disabled:opacity-60 ${isSelectedInMyTimetable ? "bg-gray-100 text-gray-700" : "bg-orange-500 text-white"}`}
++                className={`w-full py-2.5 rounded-xl text-sm font-bold disabled:opacity-60 ${isSelectedInMyTimetable ? "bg-gray-100 text-gray-700" : "bg-brand-500 text-white"}`}
+               >
+                 {isMutating ? "更新中..." : isSelectedInMyTimetable ? "マイ時間割から削除" : "マイ時間割に追加"}
+               </button>
+diff --git a/app/school/SchoolPageClient.tsx b/app/school/SchoolPageClient.tsx
+index fc07715..f390dcc 100644
+--- a/app/school/SchoolPageClient.tsx
++++ b/app/school/SchoolPageClient.tsx
+@@ -1,6 +1,8 @@
+ "use client";
+ 
+ import dynamic from "next/dynamic";
++import { AdBanner } from "@/components/AdBanner";
++import { FloatingBanner } from "@/components/FloatingBanner";
+ import type { TimetableClassDto, TimetableDay } from "@/lib/timetable-dto";
+ 
+ type SchoolPageClientProps = {
+@@ -24,12 +26,12 @@ const SchoolWorkspaceClient = dynamic(
+             </div>
+           </div>
+           <div className="flex gap-2 overflow-x-auto hide-scrollbar">
+-            <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-orange-500 text-white shadow-md">次の情報＋時間割</div>
++            <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-brand-500 text-white shadow-md">次の情報＋時間割</div>
+             <div className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold bg-gray-50 text-gray-600">シラバス</div>
+           </div>
+         </div>
+         <div className="px-3 pt-4">
+-          <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
++          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
+             <p className="font-bold text-gray-800">学校ページを読み込んでいます</p>
+           </div>
+         </div>
+@@ -39,5 +41,17 @@ const SchoolWorkspaceClient = dynamic(
+ );
+ 
+ export function SchoolPageClient(props: SchoolPageClientProps) {
+-  return <SchoolWorkspaceClient {...props} />;
++  return (
++    <>
++      <AdBanner
++        size="header"
++        href="https://example.com/sponsor/school-week"
++        name="学校生活のヒント、最新情報を LINE で"
++        description="情報配信・奨学金ニュースを受け取る"
++        badge="Sponsored"
++      />
++      <SchoolWorkspaceClient {...props} />
++      <FloatingBanner />
++    </>
++  );
+ }
+diff --git a/app/school/SchoolSyllabusTab.tsx b/app/school/SchoolSyllabusTab.tsx
+index 6050af9..b5ea712 100644
+--- a/app/school/SchoolSyllabusTab.tsx
++++ b/app/school/SchoolSyllabusTab.tsx
+@@ -36,7 +36,7 @@ export function SchoolSyllabusTab({
+         <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+           <Search className="h-4 w-4 text-gray-400" />
+         </div>
+-        <input type="text" placeholder="授業名・教員・教室で検索" value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} className="block w-full pl-10 pr-3 py-2.5 border border-gray-200 rounded-xl leading-5 bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 sm:text-sm transition-colors" />
++        <input type="text" placeholder="授業名・教員・教室で検索" value={searchQuery} onChange={(event) => onSearchQueryChange(event.target.value)} className="block w-full pl-10 pr-3 py-2.5 border border-gray-200 rounded-xl leading-5 bg-gray-50 placeholder-gray-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 sm:text-sm transition-colors" />
+       </div>
+ 
+       {syllabusUrl ? (
+@@ -46,7 +46,7 @@ export function SchoolSyllabusTab({
+       ) : null}
+ 
+       {loadingSharedClasses ? (
+-        <div className="rounded-2xl border border-orange-100 p-8 text-center"><Loader2 className="mx-auto text-orange-300 mb-3 animate-spin" size={36} /></div>
++        <div className="rounded-2xl border border-brand-100 p-8 text-center"><Loader2 className="mx-auto text-brand-300 mb-3 animate-spin" size={36} /></div>
+       ) : sharedClassesError ? (
+         <div className="bg-white rounded-2xl border border-red-100 p-8 text-center">
+           <Calendar className="mx-auto text-red-200 mb-3" size={40} />
+@@ -54,8 +54,8 @@ export function SchoolSyllabusTab({
+           <p className="text-sm text-gray-500">{sharedClassesError}</p>
+         </div>
+       ) : syllabusClasses.length === 0 ? (
+-        <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
+-          <Calendar className="mx-auto text-orange-200 mb-3" size={40} />
++        <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
++          <Calendar className="mx-auto text-brand-200 mb-3" size={40} />
+           <p className="font-bold text-gray-800 mb-2">授業データは未登録です</p>
+           <p className="text-sm text-gray-500">授業seedまたはシラバスURLを設定してください。</p>
+         </div>
+@@ -65,21 +65,21 @@ export function SchoolSyllabusTab({
+             const inMyTimetable = myClassIds.has(item.id);
+             const mutating = mutatingClassIds.has(item.id);
+             return (
+-              <div key={item.id} className="bg-white rounded-2xl border border-orange-50 p-4 shadow-sm hover:shadow-md transition-shadow">
++              <div key={item.id} className="bg-white rounded-2xl border border-brand-50 p-4 shadow-sm hover:shadow-md transition-shadow">
+                 <button onClick={() => onSelectClass(item)} className="w-full text-left">
+                   <div className="flex items-start justify-between gap-3">
+                     <div>
+                       <p className="font-bold text-gray-800 leading-snug">{item.title}</p>
+                       <p className="text-xs text-gray-500 mt-1">{item.instructor || "教員未設定"}</p>
+                     </div>
+-                    <span className="shrink-0 text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded-full">{item.day}{item.period}</span>
++                    <span className="shrink-0 text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-1 rounded-full">{item.day}{item.period}</span>
+                   </div>
+                   <p className="text-xs text-gray-400 mt-3">{[item.room, item.location].filter(Boolean).join(" / ") || "教室未設定"}</p>
+                 </button>
+                 <button
+                   onClick={() => onToggleClass(item.id, inMyTimetable)}
+                   disabled={mutating || !authHydrated}
+-                  className={`mt-3 w-full py-2 rounded-xl text-xs font-bold disabled:opacity-60 ${inMyTimetable ? "bg-gray-100 text-gray-700" : "bg-orange-500 text-white"}`}
++                  className={`mt-3 w-full py-2 rounded-xl text-xs font-bold disabled:opacity-60 ${inMyTimetable ? "bg-gray-100 text-gray-700" : "bg-brand-500 text-white"}`}
+                 >
+                   {mutating ? "更新中..." : inMyTimetable ? "マイ時間割から削除" : isLoggedIn ? "マイ時間割に追加" : "ログインして追加"}
+                 </button>
+diff --git a/app/school/SchoolTimetableTab.tsx b/app/school/SchoolTimetableTab.tsx
+index 3dfa6d5..ecfc033 100644
+--- a/app/school/SchoolTimetableTab.tsx
++++ b/app/school/SchoolTimetableTab.tsx
+@@ -68,7 +68,7 @@ export function SchoolTimetableTab({
+         <button
+           type="button"
+           onClick={() => setWeekOffset((v) => v - 1)}
+-          className="p-1.5 rounded-full hover:bg-orange-50 text-gray-500 hover:text-orange-500 transition-colors"
++          className="p-1.5 rounded-full hover:bg-brand-50 text-gray-500 hover:text-brand-500 transition-colors"
+           aria-label="前の週"
+         >
+           <ChevronLeft size={20} />
+@@ -82,7 +82,7 @@ export function SchoolTimetableTab({
+         <button
+           type="button"
+           onClick={() => setWeekOffset((v) => v + 1)}
+-          className="p-1.5 rounded-full hover:bg-orange-50 text-gray-500 hover:text-orange-500 transition-colors"
++          className="p-1.5 rounded-full hover:bg-brand-50 text-gray-500 hover:text-brand-500 transition-colors"
+           aria-label="次の週"
+         >
+           <ChevronRight size={20} />
+@@ -90,18 +90,18 @@ export function SchoolTimetableTab({
+       </div>
+ 
+       {!authHydrated || loadingMyTimetable ? (
+-        <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
+-          <Loader2 className="mx-auto text-orange-300 mb-3 animate-spin" size={40} />
++        <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
++          <Loader2 className="mx-auto text-brand-300 mb-3 animate-spin" size={40} />
+           <p className="font-bold text-gray-800">時間割を読み込んでいます</p>
+         </div>
+       ) : !isLoggedIn && !hasAnyClass ? (
+-        <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
+-          <Calendar className="mx-auto text-orange-200 mb-3" size={40} />
++        <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
++          <Calendar className="mx-auto text-brand-200 mb-3" size={40} />
+           <p className="font-bold text-gray-800 mb-2">マイ時間割にはログインが必要です</p>
+           <p className="text-sm text-gray-500 mb-4">シラバスから授業を探すことはできます。</p>
+           <button
+             onClick={onLogin}
+-            className="bg-orange-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-orange-600 transition-colors"
++            className="bg-brand-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-brand-600 transition-colors"
+           >
+             ログインする
+           </button>
+@@ -114,7 +114,7 @@ export function SchoolTimetableTab({
+         </div>
+       ) : (
+         <>
+-          {nextClass ? <button onClick={() => onSelectClass(nextClass)} className="w-full text-left rounded-2xl bg-orange-50 border border-orange-100 p-4"><span className="text-xs font-bold text-orange-600">次の授業</span><p className="font-bold mt-1">{nextClass.title}</p><p className="text-xs text-gray-500 mt-1">{nextClass.day}曜 {nextClass.period}限{nextClass.room ? `・${nextClass.room}` : ""}</p></button> : <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">今後の授業は登録されていません</div>}
++          {nextClass ? <button onClick={() => onSelectClass(nextClass)} className="w-full text-left rounded-2xl bg-brand-50 border border-brand-100 p-4"><span className="text-xs font-bold text-brand-600">次の授業</span><p className="font-bold mt-1">{nextClass.title}</p><p className="text-xs text-gray-500 mt-1">{nextClass.day}曜 {nextClass.period}限{nextClass.room ? `・${nextClass.room}` : ""}</p></button> : <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">今後の授業は登録されていません</div>}
+           <div className="bg-white">
+             {/* 曜日ヘッダー（日付 + 曜日） */}
+             <div className="grid grid-cols-[28px_repeat(5,minmax(0,1fr))] gap-1 mb-2">
+@@ -126,14 +126,14 @@ export function SchoolTimetableTab({
+                   <div key={day} className="text-center flex flex-col items-center">
+                     <span
+                       className={`text-sm font-bold h-7 w-7 flex items-center justify-center rounded-full ${
+-                        isToday ? "bg-orange-500 text-white" : "text-gray-800"
++                        isToday ? "bg-brand-500 text-white" : "text-gray-800"
+                       }`}
+                     >
+                       {date?.getDate() ?? ""}
+                     </span>
+                     <span
+                       className={`text-[10px] mt-0.5 font-medium ${
+-                        isToday ? "text-orange-500" : "text-gray-500"
++                        isToday ? "text-brand-500" : "text-gray-500"
+                       }`}
+                     >
+                       {day}
+@@ -215,15 +215,15 @@ export function SchoolTimetableTab({
+ 
+           {/* 空時間割の場合 */}
+           {isLoggedIn && !hasAnyClass ? (
+-            <div className="bg-white rounded-2xl border border-orange-100 p-6 text-center">
+-              <Calendar className="mx-auto text-orange-200 mb-2" size={32} />
++            <div className="bg-white rounded-2xl border border-brand-100 p-6 text-center">
++              <Calendar className="mx-auto text-brand-200 mb-2" size={32} />
+               <p className="font-bold text-gray-800 mb-2 text-sm">マイ時間割はまだ空です</p>
+               <p className="text-xs text-gray-500 mb-4">
+                 シラバスから授業を追加するとここに表示されます。
+               </p>
+               <button
+                 onClick={onOpenSyllabus}
+-                className="bg-orange-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-orange-600 transition-colors text-sm"
++                className="bg-brand-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-brand-600 transition-colors text-sm"
+               >
+                 授業を探す
+               </button>
+diff --git a/app/school/SchoolWorkspaceClient.tsx b/app/school/SchoolWorkspaceClient.tsx
+index 0b30986..8b03263 100644
+--- a/app/school/SchoolWorkspaceClient.tsx
++++ b/app/school/SchoolWorkspaceClient.tsx
+@@ -261,7 +261,7 @@ function SchoolWorkspaceInner({
+           <div className="flex gap-2">
+             <button
+               onClick={() => setActiveTab("syllabus")}
+-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
++              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
+               title="授業を追加"
+               aria-label="授業を追加"
+             >
+@@ -269,7 +269,7 @@ function SchoolWorkspaceInner({
+             </button>
+             <button
+               onClick={() => setActiveTab("syllabus")}
+-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
++              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
+               title="シラバスを検索"
+               aria-label="シラバスを検索"
+             >
+@@ -277,7 +277,7 @@ function SchoolWorkspaceInner({
+             </button>
+             <button
+               onClick={() => setActiveTab("timetable")}
+-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-orange-50 hover:text-orange-500 hover:border-orange-200 transition-colors"
++              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
+               title="今週の時間割へ"
+               aria-label="今週の時間割へ"
+             >
+@@ -293,8 +293,8 @@ function SchoolWorkspaceInner({
+               onClick={() => setActiveTab(tab.key as SchoolWorkspaceTab)}
+               className={`shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 ${
+                 activeTab === tab.key
+-                  ? "bg-orange-500 text-white shadow-md"
+-                  : "bg-gray-50 text-gray-600 hover:bg-orange-50"
++                  ? "bg-brand-500 text-white shadow-md"
++                  : "bg-gray-50 text-gray-600 hover:bg-brand-50"
+               }`}
+             >
+               <span aria-hidden="true">{tab.icon}</span>
+diff --git a/app/school/school-workspace-shared.ts b/app/school/school-workspace-shared.ts
+index 5c0b638..34c6c4f 100644
+--- a/app/school/school-workspace-shared.ts
++++ b/app/school/school-workspace-shared.ts
+@@ -4,11 +4,11 @@ export type SchoolWorkspaceTab = "timetable" | "syllabus";
+ export type SchoolWorkspaceView = "main" | "detail";
+ export type SchoolClassSource = "personal" | "shared";
+ export const DAY_ACCENTS: Record<TimetableDay, string> = {
+-  月: "border-sky-100 bg-sky-50 text-sky-900",
+-  火: "border-rose-100 bg-rose-50 text-rose-900",
+-  水: "border-emerald-100 bg-emerald-50 text-emerald-900",
+-  木: "border-amber-100 bg-amber-50 text-amber-900",
+-  金: "border-violet-100 bg-violet-50 text-violet-900",
++  月: "border-brand-100 bg-brand-50 text-brand-700",
++  火: "border-brand-200 bg-brand-100 text-brand-700",
++  水: "border-brand-100 bg-brand-50 text-brand-600",
++  木: "border-brand-200 bg-brand-100 text-brand-700",
++  金: "border-brand-100 bg-brand-50 text-brand-600",
+   土: "border-gray-100 bg-gray-50 text-gray-900",
+   日: "border-gray-100 bg-gray-50 text-gray-900",
+ };
+@@ -49,10 +49,10 @@ export const SUBJECT_CATEGORY_STYLES = {
+   },
+   biochem: {
+     label: "生化・遺伝",
+-    bg: "bg-amber-50/50",
+-    border: "border-amber-100",
+-    text: "text-amber-900",
+-    dot: "bg-amber-400",
++    bg: "bg-brand-50/50",
++    border: "border-brand-100",
++    text: "text-brand-700",
++    dot: "bg-brand-500",
+   },
+   pathology: {
+     label: "病理・免疫",
+diff --git a/components/AdBanner.tsx b/components/AdBanner.tsx
+new file mode 100644
+index 0000000..dda487b
+--- /dev/null
++++ b/components/AdBanner.tsx
+@@ -0,0 +1,64 @@
++"use client";
++
++import Link from "next/link";
++import { Megaphone, Tag } from "lucide-react";
++import type { ReactNode } from "react";
++
++/**
++ * kakunin AppLayout のスポンサー枠を移植: ヘッダー直下 / フィード内 / 詳細インフィードの 3 種類を使い分ける。
++ * Sponsor / キャンペーン / アフィリエイト枠を統一した "Megaphone + Sponsored" 形式で見せる。
++ */
++
++type AdBannerSize = "header" | "feed" | "inline";
++
++const SIZES: Record<AdBannerSize, { container: string; title: string; sub: string; cta: string }> = {
++  header: {
++    container: "bg-brand-50 border-b border-brand-light p-3 flex items-center gap-3",
++    title: "text-[10px] text-brand-700 font-bold uppercase tracking-wider",
++    sub: "text-sm font-bold text-gray-800 truncate",
++    cta: "text-brand-700 text-xs font-bold underline shrink-0",
++  },
++  feed: {
++    container: "bg-white rounded-2xl border border-brand-light p-4 flex items-center gap-3",
++    title: "text-[10px] text-brand-700 font-bold uppercase tracking-wider",
++    sub: "text-sm font-bold text-gray-800",
++    cta: "text-brand-700 text-xs font-bold underline shrink-0",
++  },
++  inline: {
++    container: "my-5 bg-brand-50/80 border border-brand-light rounded-xl p-3 flex items-center gap-3",
++    title: "text-[10px] text-brand-700 font-bold uppercase tracking-wider",
++    sub: "text-sm font-bold text-gray-800",
++    cta: "text-brand-700 text-xs font-bold underline shrink-0",
++  },
++};
++
++export function AdBanner({
++  size = "header",
++  href,
++  badge = "Sponsored",
++  name,
++  description,
++  icon = "megaphone",
++}: {
++  size?: AdBannerSize;
++  href: string;
++  badge?: string;
++  name: string;
++  description?: string;
++  icon?: "megaphone" | "tag";
++}) {
++  if (!href || !name) return null;
++  const styles = SIZES[size];
++  const Icon: ReactNode = icon === "tag" ? <Tag className="text-brand-700 shrink-0" size={size === "header" ? 20 : 16} /> : <Megaphone className="text-brand-700 shrink-0" size={size === "header" ? 20 : 16} />;
++  return (
++    <Link href={href} target="_blank" rel="noopener noreferrer" className={styles.container + " hover:bg-brand-100 transition-colors"}>
++      {Icon}
++      <div className="flex-1 overflow-hidden">
++        <p className={styles.title}>{badge}</p>
++        <p className={styles.sub}>{name}</p>
++        {description ? <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{description}</p> : null}
++      </div>
++      <span className={styles.cta}>詳細へ</span>
++    </Link>
++  );
++}
+diff --git a/components/AppShell.tsx b/components/AppShell.tsx
+index 82afcea..ad895bb 100644
+--- a/components/AppShell.tsx
++++ b/components/AppShell.tsx
+@@ -4,11 +4,21 @@ import type { ReactNode } from "react";
+ import { ActiveNavLink } from "@/components/ActiveNavLink";
+ import { AppBrowserChrome } from "@/components/AppBrowserChrome";
+ import { AppToaster } from "@/components/AppToaster";
++import { LegalConsentGate } from "@/components/LegalConsentGate";
++import { LineFollowFloating } from "@/components/LineFollowFloating";
+ 
++/**
++ * kakunin (TestAPP) 由来 Navy デザイン仕様の AppShell:
++ * - サイト名 / タグラインをヘッダーに出さない (kakunin AppLayout に準拠)。
++ * - 5タブ (学校 / 求人 / 課外活動 / コンテンツ / マイページ) を
++ *   画面下部の固定ナビではなく、画面上部の `<header>` 内の横並びタブとして配置する。
++ * - メインの余白クラス、 `<nav>` の下端固定、 セーフエリア margins などを整理済み。
++ * - 利用規約同意ゲートと LINE 友だち追加フローティングは維持。
++ */
+ const navBaseClass =
+-  "flex flex-col items-center justify-center gap-0.5 px-2 py-1 transition-colors rounded-lg min-w-[60px]";
+-const navActiveClass = "text-orange-500 bg-orange-50";
+-const navInactiveClass = "text-gray-600 hover:text-orange-400 hover:bg-orange-50/50";
++  "flex flex-col items-center justify-center gap-0.5 px-2 py-2 transition-colors rounded-lg min-w-[64px]";
++const navActiveClass = "text-white bg-brand-500 shadow-sm";
++const navInactiveClass = "text-gray-500 hover:text-brand-500 hover:bg-brand-50";
+ 
+ const navItems = [
+   { name: "学校", path: "/school", icon: GraduationCap },
+@@ -20,50 +30,42 @@ const navItems = [
+ 
+ export function AppShell({ children }: { children: ReactNode }) {
+   return (
+-    <div className="flex flex-col min-h-screen bg-[#FFF9FA] text-gray-800 font-sans">
++    <div className="flex flex-col min-h-screen bg-[#F2F4F8] text-[#1A1C24] font-sans">
+       <AppToaster />
+       <AppBrowserChrome />
+ 
+-      <header className="sticky top-[var(--hugmeid-nav-top,52px)] z-40 bg-white/95 backdrop-blur-md border-b border-orange-100 shadow-sm">
+-        <div className="flex items-center justify-center px-4 py-2">
+-          <Link href="/" prefetch={false} className="flex items-center gap-2">
+-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-orange-400 to-orange-500 flex items-center justify-center text-white font-bold text-xs shadow-sm">
+-              Hn
++      <header
++        className="sticky top-[var(--hugmeid-nav-top,52px)] z-40 bg-white shadow-sm"
++        style={{ borderBottom: "1px solid #B9C2DB" }}
++      >
++        {/* 5タブの水平ナビゲーション (kakunin AppLayout の構造に合わせる) */}
++        <nav className="w-full">
++          <div className="flex items-center px-1 py-1">
++            <div className="flex items-center flex-1 justify-around">
++              {navItems.map((item) => {
++                const Icon = item.icon;
++                return (
++                  <ActiveNavLink
++                    key={item.name}
++                    href={item.path}
++                    className={navBaseClass}
++                    activeClassName={navActiveClass}
++                    inactiveClassName={navInactiveClass}
++                  >
++                    <Icon size={18} />
++                    <span className="text-[10px] font-medium whitespace-nowrap">{item.name}</span>
++                  </ActiveNavLink>
++                );
++              })}
+             </div>
+-            <div className="flex flex-col">
+-              <h1 className="text-base font-bold text-gray-800 tracking-tight leading-tight">
+-                HagNavi
+-              </h1>
+-              <p className="text-[9px] text-gray-500 tracking-wide font-light whitespace-nowrap">
+-                6万人の医学生で創る縁
+-              </p>
+-            </div>
+-          </Link>
+-        </div>
+-
++          </div>
++        </nav>
+       </header>
+ 
+-      <nav className="fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur-md border-t border-orange-100 pb-[env(safe-area-inset-bottom)]">
+-          <div className="max-w-lg mx-auto flex items-center justify-around px-1 py-1">
+-            {navItems.map((item) => {
+-              const Icon = item.icon;
+-              return (
+-                <ActiveNavLink
+-                  key={item.name}
+-                  href={item.path}
+-                  className={navBaseClass}
+-                  activeClassName={navActiveClass}
+-                  inactiveClassName={navInactiveClass}
+-                >
+-                  <Icon size={18} />
+-                  <span className="text-[10px] font-medium whitespace-nowrap">{item.name}</span>
+-                </ActiveNavLink>
+-              );
+-            })}
+-        </div>
+-      </nav>
++      <main className="flex-1 overflow-x-hidden">{children}</main>
+ 
+-      <main className="flex-1 overflow-x-hidden pb-16">{children}</main>
++      <LegalConsentGate />
++      <LineFollowFloating />
+     </div>
+   );
+ }
+diff --git a/components/FloatingBanner.tsx b/components/FloatingBanner.tsx
+new file mode 100644
+index 0000000..9267ed9
+--- /dev/null
++++ b/components/FloatingBanner.tsx
+@@ -0,0 +1,69 @@
++"use client";
++
++import Link from "next/link";
++import { X, ChevronRight } from "lucide-react";
++import { useEffect, useState } from "react";
++
++/**
++ * kakunin の記事ページ内フローティングバナー (横帯 / ×で閉じる / localStorageで次回抑止) を移植。
++ * デフォルトは `LINE 公式アカウントのご案内` を表示する。
++ */
++
++const STORAGE_KEY = "hugmeid.floatingBanner.dismissed";
++
++export function FloatingBanner({
++  storageKey = STORAGE_KEY,
++  href = "https://line.me/R/ti/p/@hugmeid",
++  badge = "PR",
++  message = "医学生向け LINE 公式アカウント。最新求人・学費をリアルタイムで受け取りませんか？",
++  ctaLabel = "友だち追加",
++}: {
++  storageKey?: string;
++  href?: string;
++  badge?: string;
++  message?: string;
++  ctaLabel?: string;
++}) {
++  const [visible, setVisible] = useState(true);
++  const [hydrated, setHydrated] = useState(false);
++
++  useEffect(() => {
++    setHydrated(true);
++    try {
++      if (window.localStorage.getItem(storageKey) === "1") {
++        setVisible(false);
++      }
++    } catch {
++      // localStorage 不在 (Safari private 等) → 表示状態を維持.
++    }
++  }, [storageKey]);
++
++  if (!hydrated || !visible) return null;
++
++  return (
++    <div className="bg-brand-700 text-white shadow-lg">
++      <div className="max-w-lg mx-auto flex items-center gap-3 px-4 py-2.5 text-xs">
++        <span className="bg-brand-500 text-white font-bold tracking-wider text-[10px] px-2 py-0.5 rounded">{badge}</span>
++        <p className="flex-1 leading-snug">{message}</p>
++        <Link href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 font-bold text-white hover:text-brand-200 transition-colors">
++          {ctaLabel}
++          <ChevronRight size={14} />
++        </Link>
++        <button
++          onClick={() => {
++            setVisible(false);
++            try {
++              window.localStorage.setItem(storageKey, "1");
++            } catch {
++              /* noop */
++            }
++          }}
++          aria-label="バナーを閉じる"
++          className="p-1 rounded hover:bg-white/10"
++        >
++          <X size={14} />
++        </button>
++      </div>
++    </div>
++  );
++}
+diff --git a/components/JobFilterModal.tsx b/components/JobFilterModal.tsx
+index c4e2894..4d68a4f 100644
+--- a/components/JobFilterModal.tsx
++++ b/components/JobFilterModal.tsx
+@@ -61,7 +61,7 @@ export function JobFilterModal({ isOpen, onClose, filters, onApplyFilters }: Job
+             <select
+               value={localFilters.salaryMin}
+               onChange={(e) => toggleFilter("salaryMin", e.target.value)}
+-              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
++              className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+             >
+               <option value="">指定なし</option>
+               <option value="1000">1,000円以上</option>
+@@ -75,7 +75,7 @@ export function JobFilterModal({ isOpen, onClose, filters, onApplyFilters }: Job
+ 
+         <div className="p-4 border-t border-gray-200 flex gap-3">
+           <button onClick={handleReset} className="flex-1 py-3 rounded-xl border-2 border-gray-200 text-gray-700 font-bold hover:bg-gray-50 transition-colors">リセット</button>
+-          <button onClick={handleApply} className="flex-1 py-3 rounded-xl bg-gradient-to-r from-orange-400 to-orange-500 text-white font-bold shadow-md hover:shadow-lg transition-all">適用する</button>
++          <button onClick={handleApply} className="flex-1 py-3 rounded-xl bg-gradient-to-r from-brand-400 to-brand-500 text-white font-bold shadow-md hover:shadow-lg transition-all">適用する</button>
+         </div>
+       </div>
+     </div>
+@@ -93,7 +93,7 @@ function FilterSection({ title, items, selected, onToggle }: { title: string; it
+             key={item}
+             onClick={() => onToggle(item)}
+             className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+-              selected.includes(item) ? "bg-orange-500 text-white shadow-md" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
++              selected.includes(item) ? "bg-brand-500 text-white shadow-md" : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+             }`}
+           >
+             {item}
+diff --git a/components/LegalConsentGate.tsx b/components/LegalConsentGate.tsx
+new file mode 100644
+index 0000000..da2daac
+--- /dev/null
++++ b/components/LegalConsentGate.tsx
+@@ -0,0 +1,35 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { LegalConsentModal } from "@/components/LegalConsentModal";
++import { LEGAL_CONSENT_STORAGE_KEY, LEGAL_CONSENT_VERSION } from "@/lib/legal";
++
++export function LegalConsentGate() {
++  const [open, setOpen] = useState(false);
++  const [ready, setReady] = useState(false);
++
++  useEffect(() => {
++    try {
++      const saved = window.localStorage.getItem(LEGAL_CONSENT_STORAGE_KEY);
++      if (saved !== LEGAL_CONSENT_VERSION) {
++        setOpen(true);
++      }
++    } catch {
++      setOpen(true);
++    } finally {
++      setReady(true);
++    }
++  }, []);
++
++  const handleAgree = () => {
++    try {
++      window.localStorage.setItem(LEGAL_CONSENT_STORAGE_KEY, LEGAL_CONSENT_VERSION);
++    } catch {
++      // noop
++    }
++    setOpen(false);
++  };
++
++  if (!ready) return null;
++  return <LegalConsentModal isOpen={open} onAgree={handleAgree} />;
++}
+diff --git a/components/LegalConsentModal.tsx b/components/LegalConsentModal.tsx
+new file mode 100644
+index 0000000..fb2a323
+--- /dev/null
++++ b/components/LegalConsentModal.tsx
+@@ -0,0 +1,140 @@
++"use client";
++
++import { useEffect, useMemo, useRef, useState } from "react";
++import { FileText, ShieldCheck, ChevronDown } from "lucide-react";
++import { LegalDocument, PRIVACY_POLICY, TERMS_OF_SERVICE } from "@/lib/legal";
++
++type Tab = "terms" | "privacy";
++
++export function LegalConsentModal({ isOpen, onAgree }: { isOpen: boolean; onAgree: () => void }) {
++  const [activeTab, setActiveTab] = useState<Tab>("terms");
++  const [termsScrolled, setTermsScrolled] = useState(false);
++  const [privacyScrolled, setPrivacyScrolled] = useState(false);
++  const [agreed, setAgreed] = useState(false);
++  const termsScrollRef = useRef<HTMLDivElement | null>(null);
++  const privacyScrollRef = useRef<HTMLDivElement | null>(null);
++
++  useEffect(() => {
++    if (!isOpen) return;
++    const original = document.body.style.overflow;
++    document.body.style.overflow = "hidden";
++    return () => {
++      document.body.style.overflow = original;
++    };
++  }, [isOpen]);
++
++  const bothScrolled = termsScrolled && privacyScrolled;
++  const canAgree = bothScrolled && agreed;
++
++  const handleScroll = (e: React.UIEvent<HTMLDivElement>, tab: Tab) => {
++    const el = e.currentTarget;
++    const reachedBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 16;
++    if (!reachedBottom) return;
++    if (tab === "terms") setTermsScrolled(true);
++    else setPrivacyScrolled(true);
++  };
++
++  const scrollActiveToBottom = () => {
++    const ref = activeTab === "terms" ? termsScrollRef : privacyScrollRef;
++    ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: "smooth" });
++  };
++
++  if (!isOpen) return null;
++
++  return (
++    <div className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="legal-consent-title">
++      <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
++        <div className="px-6 pt-6 pb-5 text-white" style={{ background: "linear-gradient(135deg, #11204C 0%, #1E3A8A 100%)" }}>
++          <div className="flex items-center gap-3">
++            <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center backdrop-blur-sm">
++              <ShieldCheck size={22} />
++            </div>
++            <div className="flex-1 min-w-0">
++              <h2 id="legal-consent-title" className="text-lg font-bold leading-tight">ご利用にあたって</h2>
++              <p className="text-xs text-white/80 mt-0.5">Hugmeidをご利用いただく前に、以下の内容をご確認ください。</p>
++            </div>
++          </div>
++        </div>
++
++        <div className="flex border-b" style={{ borderColor: "#E5E9F2" }}>
++          <TabButton active={activeTab === "terms"} done={termsScrolled} onClick={() => setActiveTab("terms")} label="利用規約" />
++          <TabButton active={activeTab === "privacy"} done={privacyScrolled} onClick={() => setActiveTab("privacy")} label="プライバシーポリシー" />
++        </div>
++
++        <div className="relative flex-1 min-h-0 bg-[#F8FAFD]">
++          <ScrollPanel innerRef={termsScrollRef} visible={activeTab === "terms"} document={TERMS_OF_SERVICE} onScroll={(e) => handleScroll(e, "terms")} />
++          <ScrollPanel innerRef={privacyScrollRef} visible={activeTab === "privacy"} document={PRIVACY_POLICY} onScroll={(e) => handleScroll(e, "privacy")} />
++
++          {((activeTab === "terms" && !termsScrolled) || (activeTab === "privacy" && !privacyScrolled)) && (
++            <button type="button" onClick={scrollActiveToBottom} className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#1E3A8A] text-white text-xs shadow-lg hover:bg-[#17307a] transition-colors">
++              <ChevronDown size={14} />最後までスクロールして確認
++            </button>
++          )}
++        </div>
++
++        <div className="border-t bg-white px-5 sm:px-6 py-4" style={{ borderColor: "#E5E9F2" }}>
++          {!bothScrolled && (
++            <p className="text-[11px] text-gray-500 mb-2.5 flex items-center gap-1.5">
++              <FileText size={13} className="shrink-0" />
++              両方の内容を最後までご確認ください
++              <span className="ml-auto text-[10px] font-medium">
++                <span className={termsScrolled ? "text-[#1E3A8A]" : "text-gray-400"}>利用規約 {termsScrolled ? "✓" : "…"}</span>
++                <span className="mx-1.5 text-gray-300">/</span>
++                <span className={privacyScrolled ? "text-[#1E3A8A]" : "text-gray-400"}>プライバシーポリシー {privacyScrolled ? "✓" : "…"}</span>
++              </span>
++            </p>
++          )}
++
++          <label className={`flex items-start gap-2.5 select-none rounded-lg px-2 py-2 transition-colors ${bothScrolled ? "hover:bg-[#F2F4F8] cursor-pointer" : "opacity-60 cursor-not-allowed"}`}>
++            <input type="checkbox" checked={agreed} disabled={!bothScrolled} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#1E3A8A] shrink-0" />
++            <span className="text-sm text-gray-700 leading-relaxed">
++              上記の<span className="font-semibold text-[#1E3A8A]">利用規約</span>および<span className="font-semibold text-[#1E3A8A]">プライバシーポリシー</span>の内容を確認し、同意します。
++            </span>
++          </label>
++
++          <button type="button" disabled={!canAgree} onClick={() => canAgree && onAgree()} className={`mt-3 w-full py-3.5 rounded-xl font-semibold text-white shadow-sm transition-all active:scale-[0.98] ${canAgree ? "bg-[#1E3A8A] hover:bg-[#17307a]" : "bg-gray-300 cursor-not-allowed"}`}>
++            同意して始める
++          </button>
++
++          <p className="text-[10px] text-center text-gray-400 mt-2.5 leading-relaxed">「同意して始める」を押すと、Hugmeidの利用規約およびプライバシーポリシーに同意したものとみなされます。</p>
++        </div>
++      </div>
++    </div>
++  );
++}
++
++function TabButton({ active, done, onClick, label }: { active: boolean; done: boolean; onClick: () => void; label: string }) {
++  return (
++    <button type="button" onClick={onClick} className={`flex-1 relative py-3 text-sm font-semibold transition-colors ${active ? "text-[#1E3A8A]" : "text-gray-500 hover:text-gray-700"}`}>
++      <span className="inline-flex items-center gap-1.5">
++        {label}
++        {done && <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1E3A8A] text-white text-[9px] font-bold">✓</span>}
++      </span>
++      {active && <span className="absolute left-0 right-0 bottom-0 h-[3px]" style={{ backgroundColor: "#1E3A8A" }} />}
++    </button>
++  );
++}
++
++function ScrollPanel({ visible, document, onScroll, innerRef }: { visible: boolean; document: LegalDocument; onScroll: (e: React.UIEvent<HTMLDivElement>) => void; innerRef: React.MutableRefObject<HTMLDivElement | null> }) {
++  const style = useMemo(() => (visible ? {} : { display: "none" }), [visible]);
++  return (
++    <div ref={innerRef} onScroll={onScroll} style={style} className="absolute inset-0 overflow-y-auto px-5 sm:px-7 py-5 text-[13px] leading-relaxed text-gray-700">
++      <h3 className="text-base font-bold text-[#11204C]">{document.title}</h3>
++      <p className="text-[11px] text-gray-500 mt-1">{document.meta}</p>
++      <p className="mt-3 text-[13px]">{document.intro}</p>
++      <div className="mt-4 space-y-4">
++        {document.sections.map((section) => (
++          <section key={section.heading}>
++            <h4 className="font-semibold text-[#1E3A8A] text-sm mb-1.5">{section.heading}</h4>
++            <div className="space-y-1.5">
++              {section.paragraphs.map((p, i) => (
++                <p key={i} className="text-[13px] whitespace-pre-wrap">{p}</p>
++              ))}
++            </div>
++          </section>
++        ))}
++      </div>
++      {document.outro && <p className="mt-6 mb-2 text-center text-xs text-gray-400">{document.outro}</p>}
++    </div>
++  );
++}
+diff --git a/components/LineFollowFloating.tsx b/components/LineFollowFloating.tsx
+new file mode 100644
+index 0000000..1cc67ca
+--- /dev/null
++++ b/components/LineFollowFloating.tsx
+@@ -0,0 +1,34 @@
++"use client";
++
++import { useEffect, useState } from "react";
++import { MessageCircle, X } from "lucide-react";
++
++export function LineFollowFloating() {
++  const [visible, setVisible] = useState(false);
++  const [closed, setClosed] = useState(false);
++
++  useEffect(() => {
++    const t = setTimeout(() => setVisible(true), 800);
++    return () => clearTimeout(t);
++  }, []);
++
++  if (closed) return null;
++
++  const lineUrl = process.env.NEXT_PUBLIC_LINE_ADD_FRIEND_URL || "https://line.me/";
++
++  return (
++    <div className={`fixed z-40 right-3 bottom-6 transition-all duration-500 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4 pointer-events-none"}`}>
++      <div className="relative">
++        <a href={lineUrl} target="_blank" rel="noopener noreferrer" className="group flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-full bg-[#06C755] text-white shadow-lg hover:shadow-xl hover:bg-[#05b34c] transition-all active:scale-95" aria-label="公式LINE 友だち追加">
++          <span className="w-7 h-7 rounded-full bg-white text-[#06C755] flex items-center justify-center font-bold text-sm shadow-sm">
++            <MessageCircle size={16} strokeWidth={2.5} />
++          </span>
++          <span className="text-xs font-bold tracking-wide whitespace-nowrap">公式LINE 友だち追加</span>
++        </a>
++        <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); setClosed(true); }} className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-gray-200 shadow flex items-center justify-center text-gray-500 hover:text-gray-700" aria-label="閉じる">
++          <X size={11} />
++        </button>
++      </div>
++    </div>
++  );
++}
+diff --git a/components/LoginModal.tsx b/components/LoginModal.tsx
+index 57a0123..9bd620c 100644
+--- a/components/LoginModal.tsx
++++ b/components/LoginModal.tsx
+@@ -35,7 +35,7 @@ export function LoginModal({ isOpen, onClose, onLogin, error }: LoginModalProps)
+           >
+             <X size={20} />
+           </button>
+-          <div className="w-12 h-12 bg-orange-100 text-orange-500 rounded-full mx-auto flex items-center justify-center mb-3">
++          <div className="w-12 h-12 bg-brand-100 text-brand-500 rounded-full mx-auto flex items-center justify-center mb-3">
+             <span className="font-bold text-xl">H</span>
+           </div>
+           <h2 className="text-xl font-bold text-gray-800">ログインが必要です</h2>
+@@ -44,7 +44,7 @@ export function LoginModal({ isOpen, onClose, onLogin, error }: LoginModalProps)
+           </p>
+         </div>
+ 
+-        <div className="p-6 bg-orange-50/50">
++        <div className="p-6 bg-brand-50/50">
+           <button
+             onClick={handleLogin}
+             disabled={submitting}
+@@ -57,7 +57,7 @@ export function LoginModal({ isOpen, onClose, onLogin, error }: LoginModalProps)
+           </button>
+ 
+           {error && (
+-            <p className="text-xs text-center text-amber-600 mt-3 leading-relaxed">
++            <p className="text-xs text-center text-brand-600 mt-3 leading-relaxed">
+               {error}
+             </p>
+           )}
+diff --git a/components/MarkdownContent.tsx b/components/MarkdownContent.tsx
+index 58f9d9b..a3b9a70 100644
+--- a/components/MarkdownContent.tsx
++++ b/components/MarkdownContent.tsx
+@@ -4,7 +4,7 @@ function inline(text: string): ReactNode[] {
+   const parts = text.split(/(\[[^\]]+\]\(https:\/\/[^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g);
+   return parts.map((part, index) => {
+     const link = part.match(/^\[([^\]]+)\]\((https:\/\/[^)]+)\)$/);
+-    if (link) return <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer" className="text-orange-600 underline">{link[1]}</a>;
++    if (link) return <a key={index} href={link[2]} target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">{link[1]}</a>;
+     if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+     if (part.startsWith("*") && part.endsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+     return part;
+diff --git a/components/SaveButton.tsx b/components/SaveButton.tsx
+index eaa7e9a..4234fb7 100644
+--- a/components/SaveButton.tsx
++++ b/components/SaveButton.tsx
+@@ -13,7 +13,7 @@ export function SaveButton({ saved, onClick, compact = false }: SaveButtonProps)
+     return (
+       <button
+         onClick={onClick}
+-        className={`absolute top-4 right-4 transition-colors active:scale-90 ${saved ? "text-orange-500" : "text-gray-300 hover:text-orange-500"}`}
++        className={`absolute top-4 right-4 transition-colors active:scale-90 ${saved ? "text-brand-500" : "text-gray-300 hover:text-brand-500"}`}
+         aria-label={saved ? "保存済みから外す" : "保存する"}
+       >
+         {saved ? <BookmarkCheck size={22} strokeWidth={1.8} /> : <BookmarkPlus size={22} strokeWidth={1.5} />}
+@@ -26,8 +26,8 @@ export function SaveButton({ saved, onClick, compact = false }: SaveButtonProps)
+       onClick={onClick}
+       className={`flex flex-col items-center justify-center w-16 shrink-0 rounded-xl border transition-colors active:scale-95 py-2 ${
+         saved
+-          ? "bg-orange-500 text-white border-orange-500"
+-          : "bg-orange-50 text-orange-500 border-orange-100 hover:bg-orange-100"
++          ? "bg-brand-500 text-white border-brand-500"
++          : "bg-brand-50 text-brand-500 border-brand-100 hover:bg-brand-100"
+       }`}
+       aria-label={saved ? "保存済みから外す" : "保存する"}
+     >
+diff --git a/lib/legal.ts b/lib/legal.ts
+new file mode 100644
+index 0000000..9166dc0
+--- /dev/null
++++ b/lib/legal.ts
+@@ -0,0 +1,168 @@
++// Hugmeid 利用規約 / プライバシーポリシー データ
++// kakunin-main/lib/legal.ts を基に Hugmeid 表記へ調整。
++
++export type LegalSection = {
++  heading: string;
++  paragraphs: string[];
++};
++
++export type LegalDocument = {
++  title: string;
++  meta: string;
++  intro: string;
++  sections: LegalSection[];
++  outro?: string;
++};
++
++export const TERMS_OF_SERVICE: LegalDocument = {
++  title: "Hugmeid 利用規約",
++  meta: "制定日:2026年6月23日 / 最終改定日:2026年6月23日",
++  intro:
++    "本利用規約(以下「本規約」といいます。)は、Hugmeid運営事務局(以下「当社」といいます。)が提供する医学生向け総合情報・生活支援プラットフォーム「Hugmeid」(以下「本サービス」といいます。)の利用に関する条件を、本サービスを利用するすべての方(以下「ユーザー」といいます。)と当社との間で定めるものです。ユーザーは、本規約に同意の上、本サービスを利用するものとします。",
++  sections: [
++    {
++      heading: "第1条(目的および適用範囲)",
++      paragraphs: [
++        "(1) 本規約は、本サービスの提供条件および当社とユーザーとの間の本サービスの利用に関わる一切の関係に適用されます。",
++        "(2) 本サービスとは、当社が運営する医学生を中心とした学生・若者向けの総合情報・生活支援プラットフォームであり、アカウント登録・プロフィール管理、求人/アルバイト情報の閲覧および応募、時間割の作成・管理、グループ活動(アクティビティ)の参加・管理、学校関連ニュース・記事の閲覧、お気に入り機能、LINEアカウント連携、スポンサー企業情報・広告バナーの表示、キャンペーンへの参加、お問い合わせ受付その他当社が随時提供する一切のサービスを指します。",
++        "(3) 当社が本サービス上で掲載する個別のガイドライン、注意事項、ポリシー等は、本規約の一部を構成するものとします。本規約とこれらの規定とで内容が異なる場合は、特段の定めがない限り、本規約が優先するものとします。",
++        "(4) ユーザーが本サービスを利用した時点で、本規約に有効かつ取消不能な同意をしたものとみなします。",
++      ],
++    },
++    {
++      heading: "第2条(定義)",
++      paragraphs: [
++        "本規約において使用する用語の意味は、次の各号に定めるとおりとします。",
++        "・「ユーザー」とは、本規約に同意の上、本サービスを利用するすべての個人をいいます。",
++        "・「登録ユーザー」とは、第3条に定める登録手続を完了し、当社からアカウントの発行を受けたユーザーをいいます。",
++        "・「コンテンツ」とは、本サービス上で提供される記事、画像、動画、テキスト、求人情報、スポンサー情報、広告、その他の一切の情報をいいます。",
++        "・「ユーザーコンテンツ」とは、ユーザーが本サービス上に投稿、送信、入力その他の方法で提供する一切の情報をいいます。",
++        "・「求人情報」とは、求人企業等が本サービス上に掲載するアルバイト・就職・インターンシップ等の募集に関する情報をいいます。",
++        "・「スポンサー」とは、当社と契約を締結し、本サービス上で広告掲載または企業情報を提供する第三者をいいます。",
++        "・「LINE連携機能」とは、ユーザーのLINEアカウントと本サービスのアカウントを連携し、通知の送信、認証、その他の機能を実現する機能をいいます。",
++      ],
++    },
++    {
++      heading: "第3条(ユーザー登録)",
++      paragraphs: [
++        "(1) 本サービスの利用を希望する者(以下「登録希望者」といいます。)は、本規約および別途定めるプライバシーポリシーに同意した上で、当社所定の方法により登録の申請を行うものとします。",
++        "(2) 登録希望者は、登録にあたり、自己の真実かつ正確な情報を提供しなければなりません。",
++        "(3) 登録は18歳以上の医学生またはこれに準ずる学生・若者を対象とします。未成年者(20歳未満)が登録する場合は、事前に親権者その他の法定代理人の同意を得るものとし、法定代理人の同意があったものとみなされた上で本サービスを利用するものとします。",
++        "(4) 当社は、登録希望者が次の各号のいずれかに該当する場合、登録を拒否し、または事後的に登録を取り消すことがあります。なお、当社は登録拒否・取消の理由を開示する義務を負いません。",
++        "・本規約に違反するおそれがあると当社が判断した場合",
++        "・登録事項に虚偽、誤記、または記入漏れがあった場合",
++        "・過去に当社から強制退会等の処分を受けたことがある場合",
++        "・反社会的勢力等(暴力団、暴力団員、右翼団体、反社会的勢力その他これに準ずる者)である、またはこれらの者と何らかの関係を有する場合",
++        "・その他、当社が登録を相当でないと判断した場合",
++        "(5) 登録ユーザーは、自己のアカウント情報(ID、パスワード、LINE認証情報等)を自己の責任において厳重に管理するものとし、これを第三者に譲渡、貸与、共有、開示してはなりません。",
++        "(6) アカウントの管理不十分、第三者の使用、第三者による不正利用等によって生じた損害については、当社の故意または重大な過失による場合を除き、当社は一切の責任を負わないものとし、登録ユーザー自身が責任を負うものとします。",
++      ],
++    },
++    {
++      heading: "第4条(LINE連携機能の利用)",
++      paragraphs: [
++        "(1) ユーザーは、本サービスの全部または一部の利用にあたり、LINEヤフー株式会社が提供するLINEアカウントとの連携が必要となる場合があります。",
++        "(2) LINE連携機能を利用する場合、ユーザーはLINEヤフー株式会社の利用規約およびプライバシーポリシーに同意しているものとみなされ、当社はLINEヤフー株式会社の規約・ポリシーに従い必要最小限の情報(LINEユーザーID、表示名、プロフィール画像等)を取得します。",
++        "(3) 当社は、LINE連携機能を通じて、本サービスに関する重要なお知らせ、求人情報、キャンペーン情報、アクティビティの案内、その他の通知を送信することがあります。ユーザーは、これらの通知の受信について同意するものとします。",
++        "(4) ユーザーは、LINEの設定変更またはブロック操作等によりいつでも通知の受信を停止することができますが、通知停止により本サービスの一部機能が利用できなくなる場合があります。",
++        "(5) LINEプラットフォーム自体の障害、仕様変更、サービス停止等によって本サービスの全部または一部が利用できなくなった場合、当社は一切の責任を負いません。",
++      ],
++    },
++    {
++      heading: "第5条(求人情報および応募機能)",
++      paragraphs: [
++        "(1) 本サービスに掲載される求人情報は、当社が求人企業から提供を受けて掲載しているものであり、当社は、求人情報の正確性、最新性、完全性、適法性、特定目的への適合性等について、いかなる保証も行わないものとします。",
++        "(2) ユーザーは、求人情報の内容については、応募前に必ず求人企業に直接確認するものとし、最終的な雇用条件・労働条件はユーザーと求人企業との間で確認・合意するものとします。",
++        "(3) ユーザーが本サービスを通じて求人に応募する場合、ユーザーは自己の責任においてその意思表示を行うものとし、求人企業との間で生じた一切の法律関係は、当該ユーザーと求人企業との間で直接成立するものとします。",
++      ],
++    },
++    {
++      heading: "第6条(時間割・アクティビティ・お気に入り機能)",
++      paragraphs: [
++        "(1) ユーザーは、本サービスの時間割機能を利用して、自己の授業・予定等を登録・管理することができます。登録情報の正確性についてはユーザー自身が責任を負うものとします。",
++        "(2) ユーザーは、本サービス上の学生団体・グループ活動(アクティビティ)に参加・主催することができます。活動に伴う紛争・損害等については当事者間の責任において解決するものとし、当社は一切関与せず、いかなる責任も負いません。",
++        "(3) お気に入り機能で保存された情報は、当社の都合または元情報の削除等により予告なく閲覧できなくなる場合があります。",
++      ],
++    },
++    {
++      heading: "第7条(禁止事項)",
++      paragraphs: [
++        "ユーザーは、本サービスの利用にあたり、法令違反、公序良俗違反、第三者の権利侵害、不正アクセス、なりすまし、求人応募機能の悪用、AI学習目的での無断利用、その他当社が不適切と判断する行為を行ってはなりません。",
++      ],
++    },
++    {
++      heading: "第8条(本サービスの提供の停止・変更・終了)",
++      paragraphs: [
++        "当社は、保守点検、災害、外部サービス障害その他合理的な理由がある場合、本サービスの全部または一部の提供を停止、中断、変更または終了することができます。",
++      ],
++    },
++    {
++      heading: "第9条(免責事項)",
++      paragraphs: [
++        "当社は、本サービスに関して、その完全性、正確性、適用性、有用性、最新性、特定目的への適合性等について一切保証を行いません。",
++        "当社は、ユーザー間、ユーザーと求人企業間、ユーザーとスポンサー間その他第三者との間で生じた紛争等について、当社の責めに帰すべき事由がある場合を除き、一切の責任を負いません。",
++      ],
++    },
++    {
++      heading: "第10条(準拠法・管轄)",
++      paragraphs: [
++        "(1) 本規約の準拠法は日本法とします。",
++        "(2) 本サービスまたは本規約に関して生じた紛争については、訴額に応じて東京地方裁判所または東京簡易裁判所を第一審の専属的合意管轄裁判所とします。",
++      ],
++    },
++  ],
++  outro: "以上",
++};
++
++export const PRIVACY_POLICY: LegalDocument = {
++  title: "Hugmeid プライバシーポリシー",
++  meta: "(個人情報保護に関する同意書) 制定日:2026年6月23日 / 最終改定日:2026年6月23日",
++  intro:
++    "株式会社Hugmeid(以下「当社」といいます。)は、当社が提供する医学生向け総合情報・生活支援プラットフォーム「Hugmeid」(以下「本サービス」といいます。)の提供にあたり、ユーザーの個人情報を取得・利用・管理いたします。当社は、個人情報の保護に関する法律その他関連法令を遵守し、以下のとおりプライバシーポリシーを定めます。",
++  sections: [
++    {
++      heading: "1. 個人情報取扱事業者",
++      paragraphs: ["株式会社Hugmeid"],
++    },
++    {
++      heading: "2. 取得する個人情報の項目",
++      paragraphs: [
++        "当社は、本サービスの提供にあたり、氏名、ふりがな、ニックネーム、生年月日、連絡先、所属、プロフィール画像、自己紹介文、お問い合わせ内容、キャンペーン応募情報、LINE連携情報、アクセスログ、Cookie、閲覧履歴、検索履歴、お気に入り保存履歴、応募履歴、時間割登録情報等を取得する場合があります。",
++      ],
++    },
++    {
++      heading: "3. 個人情報の利用目的",
++      paragraphs: [
++        "当社は、ユーザー認証、アカウント管理、求人応募の取り次ぎ、時間割・アクティビティ・お気に入り機能の提供、重要なお知らせやキャンペーン情報の配信、アクセス解析、統計データ作成、サービス改善、お問い合わせ対応、不正利用防止等の目的で個人情報を利用します。",
++      ],
++    },
++    {
++      heading: "4. 第三者提供・委託",
++      paragraphs: [
++        "当社は、法令に基づく場合を除き、あらかじめユーザーの同意を得ることなく個人情報を第三者に提供しません。ただし、求人応募時の求人企業への提供、ユーザーが同意した範囲でのスポンサー企業への提供、クラウドインフラ・通知配信・データ分析等の委託先への提供を行う場合があります。",
++      ],
++    },
++    {
++      heading: "5. Cookie等の利用",
++      paragraphs: [
++        "本サービスは、利便性向上、利用状況分析、広告配信の最適化等を目的としてCookieおよび類似技術を使用します。ブラウザ設定により無効化した場合、一部機能が利用できなくなることがあります。",
++      ],
++    },
++    {
++      heading: "6. 安全管理措置・開示等の請求",
++      paragraphs: [
++        "当社は、漏えい、滅失、毀損の防止その他の安全管理のために必要かつ適切な措置を講じます。ユーザーは、自己の個人情報について、利用目的の通知、開示、訂正、追加、削除、利用停止等を請求することができます。",
++      ],
++    },
++    {
++      heading: "7. 本ポリシーの変更",
++      paragraphs: [
++        "当社は、法令の変更、本サービス内容の変更その他の事由により、本ポリシーを変更することがあります。重要な変更を行う場合は、本サービス上または当社が適当と認める方法により事前に通知します。",
++      ],
++    },
++  ],
++  outro: "以上",
++};
++
++export const LEGAL_CONSENT_STORAGE_KEY = "hugmeid.legalConsent";
++export const LEGAL_CONSENT_VERSION = "2026-06-23";
+diff --git a/lib/site.ts b/lib/site.ts
+index d0894cd..6efce33 100644
+--- a/lib/site.ts
++++ b/lib/site.ts
+@@ -1,9 +1,11 @@
+ import { normalizeEmailAddress, normalizeExternalHttpsUrl, normalizeSiteUrl } from "@/lib/security/url";
+ 
+ export const siteConfig = {
+-  name: process.env.NEXT_PUBLIC_APP_NAME || "HagNavi",
+-  description: process.env.NEXT_PUBLIC_APP_DESCRIPTION || "6万人の医学生で創る縁",
+-  siteUrl: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) || "https://hagnavi.example",
++  // kakunin 移植: ヘッダーにはサイト名/タグラインを表示しない。
++  // 値は metadata.siteName 等でのみ参照する。
++  name: process.env.NEXT_PUBLIC_APP_NAME || "Hugmeid",
++  description: process.env.NEXT_PUBLIC_APP_DESCRIPTION || "医学生向けプラットフォーム",
++  siteUrl: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) || "https://hugmeid.example",
+   lineLoginUrl: normalizeExternalHttpsUrl(process.env.NEXT_PUBLIC_LINE_LOGIN_URL) || "",
+   defaultApplyUrl: normalizeExternalHttpsUrl(process.env.NEXT_PUBLIC_DEFAULT_APPLY_URL) || "",
+   syllabusUrl: normalizeExternalHttpsUrl(process.env.NEXT_PUBLIC_SYLLABUS_URL) || "",
+diff --git a/tailwind.config.ts b/tailwind.config.ts
+index f2f0f53..015d88e 100644
+--- a/tailwind.config.ts
++++ b/tailwind.config.ts
+@@ -11,6 +11,25 @@ const config: Config = {
+       fontFamily: {
+         sans: ["'Noto Sans JP'", "'Inter'", "sans-serif"],
+       },
++      colors: {
++        // kakunin (TestAPP 由来) の Navy デザイントークン
++        brand: {
++          50: "#F2F4F8",
++          100: "#E5EAF5",
++          200: "#B9C2DB",
++          300: "#7E8FB8",
++          400: "#4E63A0",
++          500: "#1E3A8A",
++          600: "#1A2F73",
++          700: "#11204C",
++          800: "#0E1A3D",
++          900: "#0A1228",
++          light: "#B9C2DB",
++          dark: "#11204C",
++          primary: "#1E3A8A",
++        },
++        line: "#06C755",
++      },
+       keyframes: {
+         "fade-in": {
+           "0%": { opacity: "0" },

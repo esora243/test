@@ -68,7 +68,7 @@ export function SchoolTimetableTab({
         <button
           type="button"
           onClick={() => setWeekOffset((v) => v - 1)}
-          className="p-1.5 rounded-full hover:bg-orange-50 text-gray-500 hover:text-orange-500 transition-colors"
+          className="p-1.5 rounded-full hover:bg-brand-50 text-gray-500 hover:text-brand-500 transition-colors"
           aria-label="前の週"
         >
           <ChevronLeft size={20} />
@@ -82,7 +82,7 @@ export function SchoolTimetableTab({
         <button
           type="button"
           onClick={() => setWeekOffset((v) => v + 1)}
-          className="p-1.5 rounded-full hover:bg-orange-50 text-gray-500 hover:text-orange-500 transition-colors"
+          className="p-1.5 rounded-full hover:bg-brand-50 text-gray-500 hover:text-brand-500 transition-colors"
           aria-label="次の週"
         >
           <ChevronRight size={20} />
@@ -90,18 +90,18 @@ export function SchoolTimetableTab({
       </div>
 
       {!authHydrated || loadingMyTimetable ? (
-        <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
-          <Loader2 className="mx-auto text-orange-300 mb-3 animate-spin" size={40} />
+        <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
+          <Loader2 className="mx-auto text-brand-300 mb-3 animate-spin" size={40} />
           <p className="font-bold text-gray-800">時間割を読み込んでいます</p>
         </div>
       ) : !isLoggedIn && !hasAnyClass ? (
-        <div className="bg-white rounded-2xl border border-orange-100 p-8 text-center">
-          <Calendar className="mx-auto text-orange-200 mb-3" size={40} />
+        <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center">
+          <Calendar className="mx-auto text-brand-200 mb-3" size={40} />
           <p className="font-bold text-gray-800 mb-2">マイ時間割にはログインが必要です</p>
           <p className="text-sm text-gray-500 mb-4">シラバスから授業を探すことはできます。</p>
           <button
             onClick={onLogin}
-            className="bg-orange-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-orange-600 transition-colors"
+            className="bg-brand-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-brand-600 transition-colors"
           >
             ログインする
           </button>
@@ -114,7 +114,7 @@ export function SchoolTimetableTab({
         </div>
       ) : (
         <>
-          {nextClass ? <button onClick={() => onSelectClass(nextClass)} className="w-full text-left rounded-2xl bg-orange-50 border border-orange-100 p-4"><span className="text-xs font-bold text-orange-600">次の授業</span><p className="font-bold mt-1">{nextClass.title}</p><p className="text-xs text-gray-500 mt-1">{nextClass.day}曜 {nextClass.period}限{nextClass.room ? `・${nextClass.room}` : ""}</p></button> : <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">今後の授業は登録されていません</div>}
+          {nextClass ? <button onClick={() => onSelectClass(nextClass)} className="w-full text-left rounded-2xl bg-brand-50 border border-brand-100 p-4"><span className="text-xs font-bold text-brand-600">次の授業</span><p className="font-bold mt-1">{nextClass.title}</p><p className="text-xs text-gray-500 mt-1">{nextClass.day}曜 {nextClass.period}限{nextClass.room ? `・${nextClass.room}` : ""}</p></button> : <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-500">今後の授業は登録されていません</div>}
           <div className="bg-white">
             {/* 曜日ヘッダー（日付 + 曜日） */}
             <div className="grid grid-cols-[28px_repeat(5,minmax(0,1fr))] gap-1 mb-2">
@@ -126,14 +126,14 @@ export function SchoolTimetableTab({
                   <div key={day} className="text-center flex flex-col items-center">
                     <span
                       className={`text-sm font-bold h-7 w-7 flex items-center justify-center rounded-full ${
-                        isToday ? "bg-orange-500 text-white" : "text-gray-800"
+                        isToday ? "bg-brand-500 text-white" : "text-gray-800"
                       }`}
                     >
                       {date?.getDate() ?? ""}
                     </span>
                     <span
                       className={`text-[10px] mt-0.5 font-medium ${
-                        isToday ? "text-orange-500" : "text-gray-500"
+                        isToday ? "text-brand-500" : "text-gray-500"
                       }`}
                     >
                       {day}
@@ -215,15 +215,15 @@ export function SchoolTimetableTab({
 
           {/* 空時間割の場合 */}
           {isLoggedIn && !hasAnyClass ? (
-            <div className="bg-white rounded-2xl border border-orange-100 p-6 text-center">
-              <Calendar className="mx-auto text-orange-200 mb-2" size={32} />
+            <div className="bg-white rounded-2xl border border-brand-100 p-6 text-center">
+              <Calendar className="mx-auto text-brand-200 mb-2" size={32} />
               <p className="font-bold text-gray-800 mb-2 text-sm">マイ時間割はまだ空です</p>
               <p className="text-xs text-gray-500 mb-4">
                 シラバスから授業を追加するとここに表示されます。
               </p>
               <button
                 onClick={onOpenSyllabus}
-                className="bg-orange-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-orange-600 transition-colors text-sm"
+                className="bg-brand-500 text-white font-bold py-2 px-5 rounded-full shadow-sm hover:bg-brand-600 transition-colors text-sm"
               >
                 授業を探す
               </button>

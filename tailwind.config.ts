@@ -11,6 +11,25 @@ const config: Config = {
       fontFamily: {
         sans: ["'Noto Sans JP'", "'Inter'", "sans-serif"],
       },
+      colors: {
+        // kakunin (TestAPP 由来) の Navy デザイントークン
+        brand: {
+          50: "#F2F4F8",
+          100: "#E5EAF5",
+          200: "#B9C2DB",
+          300: "#7E8FB8",
+          400: "#4E63A0",
+          500: "#1E3A8A",
+          600: "#1A2F73",
+          700: "#11204C",
+          800: "#0E1A3D",
+          900: "#0A1228",
+          light: "#B9C2DB",
+          dark: "#11204C",
+          primary: "#1E3A8A",
+        },
+        line: "#06C755",
+      },
       keyframes: {
         "fade-in": {
           "0%": { opacity: "0" },
