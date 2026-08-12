@@ -4,13 +4,13 @@ export type SchoolWorkspaceTab = "timetable" | "syllabus";
 export type SchoolWorkspaceView = "main" | "detail";
 export type SchoolClassSource = "personal" | "shared";
 export const DAY_ACCENTS: Record<TimetableDay, string> = {
-  月: "border-brand-100 bg-brand-50 text-brand-700",
-  火: "border-brand-200 bg-brand-100 text-brand-700",
-  水: "border-brand-100 bg-brand-50 text-brand-600",
-  木: "border-brand-200 bg-brand-100 text-brand-700",
-  金: "border-brand-100 bg-brand-50 text-brand-600",
-  土: "border-gray-100 bg-gray-50 text-gray-900",
-  日: "border-gray-100 bg-gray-50 text-gray-900",
+  月: "border-subtle bg-brand-50 text-brand-700",
+  火: "border-strong bg-brand-100 text-brand-700",
+  水: "border-subtle bg-brand-50 text-brand-600",
+  木: "border-strong bg-brand-100 text-brand-700",
+  金: "border-subtle bg-brand-50 text-brand-600",
+  土: "border-subtle bg-surface-inset text-secondary",
+  日: "border-subtle bg-surface-inset text-secondary",
 };
 
 export function emptyTimetableGrid(): TimetableGridDto {
@@ -26,54 +26,61 @@ export function formatClassTime(item: TimetableClassDto) {
 // ▼ 追加：時間割UI用のステータス・スタイル・日付計算 ▼
 // ==========================================
 
+// 課題/小テスト/試験は「重さ」に意味があるので semantic トークンを使う。
 export const STATUS_DOTS = [
-  { key: "assignment", label: "課題", className: "bg-blue-500" },
-  { key: "quiz", label: "小テスト", className: "bg-red-500" },
-  { key: "exam", label: "試験", className: "bg-purple-500" },
+  { key: "assignment", label: "課題", className: "bg-info-500" },
+  { key: "quiz", label: "小テスト", className: "bg-warning-500" },
+  { key: "exam", label: "試験", className: "bg-danger-500" },
 ] as const;
 
+/**
+ * 科目分類の配色。
+ * Tailwind 既定の red/blue/purple/emerald を直接使うと brand ランプと無関係な
+ * 6 色パレットが 1 画面に同居してしまうため、navy と調和する categorical
+ * トークン (accent.1〜5) に寄せている。
+ */
 export const SUBJECT_CATEGORY_STYLES = {
   anatomy: {
     label: "解剖・組織",
-    bg: "bg-red-50/50",
-    border: "border-red-100",
-    text: "text-red-900",
-    dot: "bg-red-400",
+    bg: "bg-accent-1-50",
+    border: "border-accent-1-100",
+    text: "text-accent-1-700",
+    dot: "bg-accent-1-500",
   },
   physiology: {
     label: "生理・薬理",
-    bg: "bg-blue-50/50",
-    border: "border-blue-100",
-    text: "text-blue-900",
-    dot: "bg-blue-400",
+    bg: "bg-accent-2-50",
+    border: "border-accent-2-100",
+    text: "text-accent-2-700",
+    dot: "bg-accent-2-500",
   },
   biochem: {
     label: "生化・遺伝",
-    bg: "bg-brand-50/50",
-    border: "border-brand-100",
-    text: "text-brand-700",
-    dot: "bg-brand-500",
+    bg: "bg-accent-3-50",
+    border: "border-accent-3-100",
+    text: "text-accent-3-700",
+    dot: "bg-accent-3-500",
   },
   pathology: {
     label: "病理・免疫",
-    bg: "bg-purple-50/50",
-    border: "border-purple-100",
-    text: "text-purple-900",
-    dot: "bg-purple-400",
+    bg: "bg-accent-4-50",
+    border: "border-accent-4-100",
+    text: "text-accent-4-700",
+    dot: "bg-accent-4-500",
   },
   clinical: {
     label: "臨床・公衆",
-    bg: "bg-emerald-50/50",
-    border: "border-emerald-100",
-    text: "text-emerald-900",
-    dot: "bg-emerald-400",
+    bg: "bg-accent-5-50",
+    border: "border-accent-5-100",
+    text: "text-accent-5-700",
+    dot: "bg-accent-5-500",
   },
   other: {
     label: "その他",
-    bg: "bg-gray-50/50",
-    border: "border-gray-200",
-    text: "text-gray-800",
-    dot: "bg-gray-400",
+    bg: "bg-surface-inset",
+    border: "border-subtle",
+    text: "text-secondary",
+    dot: "bg-brand-200",
   },
 } as const;
 

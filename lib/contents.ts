@@ -1,4 +1,4 @@
-import type { ContentDetailDto, ContentListItemDto, ContentType } from "./content-dto";
+import type { ContentDetailDto, ContentListItemDto, ContentType, FaqItemDto } from "./content-dto";
 import { normalizeExternalHttpsUrl } from "./security/url";
 
 type RelationRow = { code: string; name: string };
@@ -26,6 +26,16 @@ export type ContentFilters = {
   category?: string;
 };
 
+export function contentListImageUrl(value: string | null): string | null {
+  const normalized = normalizeExternalHttpsUrl(value);
+  if (!normalized) return null;
+  const match = normalized.match(
+    /\/api\/assets\/public\/contents\/variants\/[0-9a-f-]{36}\/w(\d+)\.webp$/,
+  );
+  if (!match || Number(match[1]) <= 640) return normalized;
+  return normalized.replace(/\/w\d+\.webp$/, "/w640.webp");
+}
+
 export function mapContentListItem(row: ContentRow, isSaved = false): ContentListItemDto {
   return {
     id: row.id,
@@ -34,7 +44,7 @@ export function mapContentListItem(row: ContentRow, isSaved = false): ContentLis
     category: { code: row.content_categories?.code ?? row.category, name: row.content_categories?.name ?? row.category },
     title: row.title,
     dek: row.dek,
-    heroImageUrl: normalizeExternalHttpsUrl(row.hero_image_url),
+    heroImageUrl: contentListImageUrl(row.hero_image_url),
     publishedAt: row.published_at,
     isSaved,
   };
@@ -43,6 +53,7 @@ export function mapContentListItem(row: ContentRow, isSaved = false): ContentLis
 function mapContentDetail(row: ContentRow, isSaved = false): ContentDetailDto {
   return {
     ...mapContentListItem(row, isSaved),
+    heroImageUrl: normalizeExternalHttpsUrl(row.hero_image_url),
     body: row.body_md,
     relatedActivitySlug: row.related_activity_slug ?? null,
     relatedJobSlug: row.related_job_slug ?? null,
@@ -65,6 +76,18 @@ function matchesFilters(content: ContentListItemDto, filters: ContentFilters) {
 
 export function filterContentListItems(contents: ContentListItemDto[], filters: ContentFilters = {}) {
   return contents.filter((content) => matchesFilters(content, filters));
+}
+
+export function mapFaqItems(rows: ContentRow[]): FaqItemDto[] {
+  return rows
+    .filter((row) => row.content_type === "faq")
+    .sort((left, right) => left.slug.localeCompare(right.slug))
+    .map((row) => ({
+      id: row.id,
+      slug: row.slug,
+      question: row.title,
+      answer: row.body_md ?? "",
+    }));
 }
 
 async function fetchActiveContentRows() {
@@ -133,7 +156,14 @@ export async function getActiveContentRowById(contentId: string) {
 
 export async function listContents(filters: ContentFilters = {}) {
   const rows = await fetchActiveContentRows();
-  return filterContentListItems(rows.map((row) => mapContentListItem(row)), filters);
+  return filterContentListItems(
+    rows.filter((row) => row.content_type !== "faq").map((row) => mapContentListItem(row)),
+    filters,
+  );
+}
+
+export async function listFaqs() {
+  return mapFaqItems(await fetchActiveContentRows());
 }
 
 export async function getContentBySlug(slug: string) {

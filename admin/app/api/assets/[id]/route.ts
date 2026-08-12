@@ -1,7 +1,7 @@
 import { adminApiRoute } from "@/lib/api-route";
 import { dbTransaction } from "@/lib/db/postgres";
 import { writeAuditLog } from "@/lib/audit";
-import { countContentReferencesToUrl, getAssetRowById, softDeleteAsset } from "@/lib/assets";
+import { getAssetRowById, softDeleteAsset } from "@/lib/assets";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { uuidParam } from "@/lib/query-params";
 
@@ -22,14 +22,6 @@ export const DELETE = adminApiRoute("owner", async (identity, request) => {
     throw new ConflictError("Asset has already been purged and can no longer be soft-deleted.", "asset_purged");
   }
   if (asset.deletedAt) return { id: asset.id, deletedAt: asset.deletedAt, purgedAt: asset.purgedAt };
-
-  const referenceCount = await countContentReferencesToUrl(asset.publicUrl);
-  if (referenceCount > 0) {
-    throw new ConflictError(
-      "Cannot delete: this asset is referenced by Contents. Update the referencing Content first.",
-      "asset_referenced",
-    );
-  }
 
   const deleted = await dbTransaction(async (client) => {
     const updated = await softDeleteAsset(client, id, identity.adminId);

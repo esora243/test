@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       };
       const items = filterJobListItems(await listCachedJobs(), filters);
 
-      return { body: { ok: true, items, nextCursor: null } };
+      return { body: { ok: true, items } };
     },
   );
 }

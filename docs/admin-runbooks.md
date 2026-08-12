@@ -28,9 +28,9 @@ infrastructure mutations are performed here.
   are not supported.
 - Configure separate staging and production Cloud Run services and separate service
   IAM/ingress posture per exposure model.
-- Attach the target Cloud SQL instance to the admin service, but use the
-  `hugmeid_admin` database user created by
-  `cloudsql/migrations/20260702000000_admin_app.sql`.
+- Attach the target Cloud SQL instance to the admin service, but use a separate
+  environment-specific principal that inherits only
+  `hugmeid_admin_runtime` and passes `scripts/cloudsql-verify.mjs`.
 - Grant the admin Cloud Run runtime service account write access only to the
   environment's matching public asset bucket.
 - Keep the public app's Cloud Run service read-oriented. Admin mutations must
@@ -45,13 +45,12 @@ the public app's (`.env.example`):
 | Variable | Notes |
 | --- | --- |
 | `HUGMEID_DEPLOY_ENV` / `HUGMEID_DATABASE_ENV` | Same convention and same `app_environment` sentinel row as the public app — see `lib/db/environment.ts`. Must match the Cloud Run service's actual environment. |
-| `PGUSER` | Must be `hugmeid_admin` (created by `cloudsql/migrations/20260702000000_admin_app.sql`), never the public app's `hugmeid_app`. |
+| `PGUSER` | Must be the environment's verified admin principal (member of `hugmeid_admin_runtime`), never the public runtime principal. |
 | `GOOGLE_OAUTH_CLIENT_ID` | Google OAuth client ID for admin sign-in. |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Google OAuth client secret reference (Secret Manager). |
 | `GOOGLE_OAUTH_REDIRECT_URI` | OAuth callback URI used by the admin app; must match the deployed host (`run.app` or custom domain). |
 | `ADMIN_SESSION_SECRET` | App-level admin session signing secret. |
 | `ADMIN_LOCAL_AUTH_BYPASS_EMAIL` | Local development only. The app throws `AdminAuthError("local_bypass_not_allowed")` if this is set while `HUGMEID_DEPLOY_ENV` is not `local` (staging/production must not set it). |
-| `HUGMEID_ADMIN_DEMO_MODE` | Local/demo mode selector. When `1`, admin app demo endpoints and UI features are enabled without production side effects. Must never be used in staging/production. |
 | `GCS_PUBLIC_ASSET_BUCKET` / `GCS_PUBLIC_ASSET_BASE_URL` | Use a separate private bucket per environment (e.g. `hugmeid-public-assets-staging`, `hugmeid-public-assets-prod`). `GCS_PUBLIC_ASSET_BASE_URL` must point at the matching public app origin plus `/api/assets/public`, not a public `storage.googleapis.com` bucket URL. |
 | `PUBLIC_APP_REVALIDATE_URL` / `REVALIDATE_ADMIN_SECRET` | Must point at the corresponding public app environment's `/api/admin/revalidate` endpoint, and the secret must match `REVALIDATE_ADMIN_SECRET` in that public app environment's own `.env`. Never share this secret across staging and production. |
 
@@ -86,15 +85,15 @@ is `is_active=false`, or no owner row exists at all — is a manual
 infrastructure operation, not an in-app self-service flow, per the spec. The
 app itself cannot be used to fix this because every owner-only screen requires
 an active owner identity to reach it, and the database has a deferred
-constraint trigger (`admin_users_require_active_owner`, added by
-`cloudsql/migrations/20260702000000_admin_app.sql`) that refuses to commit any
+constraint trigger (`admin_users_require_active_owner`, declared by
+`cloudsql/baseline/20260730000000_schema.sql`) that refuses to commit any
 transaction that would leave zero active owners — this is a backstop against
 accidental lockout via the app, not a self-heal mechanism.
 
 To recover:
 
 1. Connect directly to the Cloud SQL instance with an operator/DBA credential
-   (not the `hugmeid_admin` application role, which is exactly what's locked
+   (not the `hugmeid_admin_runtime` application capability role, which is exactly what's locked
    out) — e.g. `gcloud sql connect <instance> --user=<dba-user>` or via the
    Cloud SQL Auth Proxy.
 2. Inspect the current state: `select id, email, role, is_active from admin_users order by created_at;`
@@ -179,13 +178,11 @@ public app's rollback process (`docs/production-deployment-checklist.md`).
    gcloud run services update-traffic <admin-service-name> --to-revisions=<previous-revision>=100 --region=<region>
    ```
 2. If the rollback is due to a bad database migration rather than a bad
-   application build, do not roll back the application alone — migrations in
-   `cloudsql/migrations/` are additive/backward-compatible by convention (see
-   "Migration rollout must preserve public app compatibility" in the spec),
-   so rolling back the Cloud Run revision should not require reversing a
-   migration. If a migration genuinely needs to be undone, write a new
-   forward migration that reverses the specific change rather than editing or
-   deleting the original migration file.
+   application build, do not edit an applied artifact or apply the
+   empty-database baseline to the existing database. Follow
+   `docs/cloudsql-rebaseline.md`: preserve the old target, restore/clone when
+   needed, and ship a checksum-registered forward repair when the existing
+   schema can be safely advanced.
 3. Confirm the rolled-back revision's `/` (Dashboard) loads and its
    Environment Status panel reports the expected `deploy`/`database`
    environment labels before considering the rollback complete.
@@ -243,8 +240,7 @@ readiness section in `docs/production-deployment-checklist.md`.
   - `run.app` model: `allUsers`/`allAuthenticatedUsers` may be present to support browser access; OAuth session + `admin_users` remains the only admin identity gate.
   - restricted model: `allUsers`/`allAuthenticatedUsers` are absent from service invoker IAM because access is via explicit ingress/proxy.
 - [ ] Public and admin Cloud Storage buckets are private; runtime service accounts use least-privilege IAM bindings only.
-- [ ] `HUGMEID_ADMIN_DEMO_MODE` is not set or explicitly empty in staging/production (`1` only for local/demo).
-- [ ] `ADMIN_LOCAL_AUTH_BYPASS_EMAIL` and `HUGMEID_ADMIN_DEMO_MODE` are empty in staging/production admin service env.
+- [ ] `ADMIN_LOCAL_AUTH_BYPASS_EMAIL` is empty in staging/production admin service env.
 - [ ] `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, and `ADMIN_SESSION_SECRET` are present in the admin service env.
 - [ ] DNS, if configured, resolves the expected admin host and HTTPS certificate checks pass.
 - [ ] Required rollback/restore/runbooks are documented and executable from this doc only.
@@ -304,10 +300,7 @@ fi
 
 export ADMIN_LOCAL_AUTH_BYPASS_EMAIL="$(gcloud run services describe "$ADMIN_SERVICE" --project="$PROJECT_ID" --region="$REGION" --format="json" \
   | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="ADMIN_LOCAL_AUTH_BYPASS_EMAIL") | .value' | sed -n '1,1p')"
-export HUGMEID_ADMIN_DEMO_MODE="$(gcloud run services describe "$ADMIN_SERVICE" --project="$PROJECT_ID" --region="$REGION" --format="json" \
-  | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="HUGMEID_ADMIN_DEMO_MODE") | .value' | sed -n '1,1p')"
 [ -z "$ADMIN_LOCAL_AUTH_BYPASS_EMAIL" ] || { echo "ADMIN_LOCAL_AUTH_BYPASS_EMAIL must be empty in staging/production"; exit 1; }
-[ -z "$HUGMEID_ADMIN_DEMO_MODE" ] || { echo "HUGMEID_ADMIN_DEMO_MODE must be empty in staging/production"; exit 1; }
 
 gcloud sql connect "$INSTANCE_NAME" --user="$DBA_USER" --database="$APP_DB" --project="$PROJECT_ID" --quiet <<'SQL'
 SELECT key, value FROM app_environment WHERE key IN ('database_environment');

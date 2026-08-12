@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { readRequiredApiJson } from "@/lib/api-client";
 import { savedItemEntityId, type SavedItemDto, type SavedItemType } from "@/lib/saved-items";

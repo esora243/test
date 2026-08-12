@@ -10,12 +10,14 @@ import {
   mapTaskRow,
   type ActiveClassAccessRow,
   type ActiveUserRow,
+  type AddResourceInput,
+  type AddTaskInput,
   type ClassMemoRow,
   type ClassResourceRow,
   type ClassTagRow,
   type ClassTaskRow,
+  type TagInput,
 } from "./class-detail-requests";
-import type { AddResourceInput, AddTaskInput, TagInput } from "./class-detail-route-handlers";
 import { dbQuery } from "./db/postgres";
 
 async function requireActiveUser(session: AuthSessionPayload) {

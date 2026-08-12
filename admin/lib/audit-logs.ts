@@ -1,7 +1,6 @@
 import "server-only";
 
 import { dbQuery } from "./db/postgres";
-import { demoAuditLogs, isAdminDemoMode } from "./demo";
 
 export type AuditLogFilters = {
   actorAdminId?: string;
@@ -62,10 +61,6 @@ function buildWhereClause(filters: AuditLogFilters): { clause: string; values: u
  * admin id or an email). Returns the first match's id, or null if none.
  */
 export async function findAdminIdByEmail(emailQuery: string): Promise<string | null> {
-  if (isAdminDemoMode()) {
-    return demoAuditLogs.find((row) => row.actor_email?.includes(emailQuery))?.actor_admin_id ?? null;
-  }
-
   const { rows } = await dbQuery<{ id: string }>(
     `select id from admin_users where email ilike $1 order by email limit 1`,
     [`%${emailQuery}%`],
@@ -77,8 +72,6 @@ export async function listAuditLogRows(
   filters: AuditLogFilters = {},
   { limit = 50, offset = 0 }: { limit?: number; offset?: number } = {},
 ): Promise<{ rows: AuditLogListRow[]; total: number }> {
-  if (isAdminDemoMode()) return { rows: demoAuditLogs, total: demoAuditLogs.length };
-
   const { clause, values } = buildWhereClause(filters);
 
   const { rows } = await dbQuery<AuditLogListRow & { total_count: string }>(
@@ -107,11 +100,6 @@ export async function listAuditLogRows(
 }
 
 export async function getAuditLogRowById(id: string): Promise<AuditLogDetailRow | null> {
-  if (isAdminDemoMode()) {
-    const row = demoAuditLogs.find((entry) => entry.id === id);
-    return row ? { ...row, before_snapshot: null, after_snapshot: { demo: true }, metadata: {} } : null;
-  }
-
   const { rows } = await dbQuery<AuditLogDetailRow>(
     `select
        l.id,

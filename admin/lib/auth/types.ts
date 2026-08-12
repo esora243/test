@@ -11,7 +11,6 @@ export class AdminAuthError extends Error {
   readonly code:
     | "config_missing"
     | "email_unverified"
-    | "demo_mode_not_allowed"
     | "session_invalid"
     | "local_bypass_not_allowed";
 

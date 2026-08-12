@@ -16,14 +16,15 @@ const globalsCss = () => readFileSync(join(process.cwd(), "app/globals.css"), "u
 const siteConfig = () => readFileSync(join(process.cwd(), "lib/site.ts"), "utf8");
 const appShell = () => readFileSync(join(process.cwd(), "components/AppShell.tsx"), "utf8");
 const appToaster = () => readFileSync(join(process.cwd(), "components/AppToaster.tsx"), "utf8");
-const appBrowserChrome = () => readFileSync(join(process.cwd(), "components/AppBrowserChrome.tsx"), "utf8");
 const authContext = () => readFileSync(join(process.cwd(), "components/AuthContext.tsx"), "utf8");
 const loginModal = () => readFileSync(join(process.cwd(), "components/LoginModal.tsx"), "utf8");
 const loginModalHost = () => readFileSync(join(process.cwd(), "components/LoginModalHost.tsx"), "utf8");
 const schoolWorkspace = () => readFileSync(join(process.cwd(), "app/school/SchoolWorkspaceClient.tsx"), "utf8");
 const schoolTimetableTab = () => readFileSync(join(process.cwd(), "app/school/SchoolTimetableTab.tsx"), "utf8");
 const connectPage = () => readFileSync(join(process.cwd(), "app/connect/page.tsx"), "utf8");
-const contactPanel = () => readFileSync(join(process.cwd(), "app/connect/ContactPanel.tsx"), "utf8");
+const contactPage = () => readFileSync(join(process.cwd(), "app/contact/page.tsx"), "utf8");
+const contactPanel = () => readFileSync(join(process.cwd(), "app/contact/ContactPanel.tsx"), "utf8");
+const faqPage = () => readFileSync(join(process.cwd(), "app/faq/page.tsx"), "utf8");
 const jobDetail = () => readFileSync(join(process.cwd(), "app/jobs/[slug]/JobDetailPageClient.tsx"), "utf8");
 const profilePage = () => readFileSync(join(process.cwd(), "app/profile/ProfilePageClient.tsx"), "utf8");
 const registerClient = () => readFileSync(join(process.cwd(), "app/register/RegisterPageClient.tsx"), "utf8");
@@ -34,6 +35,8 @@ const jobDetailRoute = () => readFileSync(join(process.cwd(), "app/api/jobs/[slu
 const timetableRoute = () => readFileSync(join(process.cwd(), "app/api/timetable/route.ts"), "utf8");
 const healthRoute = () => readFileSync(join(process.cwd(), "app/api/health/route.ts"), "utf8");
 const jsonRouteHelper = () => readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
+const detailScaffold = () => readFileSync(join(process.cwd(), "components/ui/DetailScaffold.tsx"), "utf8");
+const tailwindConfig = () => readFileSync(join(process.cwd(), "tailwind.config.ts"), "utf8");
 
 function readProjectTextFiles(root: string, ignoredDirectories = new Set([".git", ".next", ".test-dist", "node_modules", "tmp"])) {
   const files: Array<{ path: string; text: string }> = [];
@@ -193,8 +196,6 @@ test("LIFF login failures remain visible instead of looking like a dead button",
 });
 
 test("visible controls do not keep no-op placeholder buttons", () => {
-  assert.doesNotMatch(appBrowserChrome(), /aria-label="最小化"/);
-  assert.doesNotMatch(appBrowserChrome(), /aria-label="メニュー"/);
   assert.doesNotMatch(schoolWorkspace(), /<Menu size=\{16\}/);
   assert.doesNotMatch(schoolWorkspace(), /<Clock size=\{16\}/);
   assert.doesNotMatch(schoolTimetableTab(), /<button className="p-1"><Chevron/);
@@ -204,29 +205,46 @@ test("visible controls do not keep no-op placeholder buttons", () => {
     assert.match(source, /navigator\.clipboard\.writeText\(window\.location\.href\)/);
   }
 
-  assert.match(profilePage(), /router\.push\("\/connect"\)/);
+  assert.match(profilePage(), /<ListRow icon=\{HelpCircle\} label="よくある質問" href="\/faq" \/>/);
+  assert.match(profilePage(), /<ListRow icon=\{Mail\} label="お問い合わせ" href="\/contact" \/>/);
+  assert.match(profilePage(), /<ListRow icon=\{FileText\} label="利用規約" href="\/terms" \/>/);
+  assert.match(profilePage(), /<ListRow icon=\{ShieldCheck\} label="プライバシーポリシー" href="\/privacy" \/>/);
+  assert.equal(profilePage().match(/<ProfilePublicLinks \/>/g)?.length, 2);
+  assert.doesNotMatch(profilePage(), /ログインせずに利用できます/);
   assert.doesNotMatch(profilePage(), /現在準備中です/);
 });
 
-test("detail CTAs stay above the non-LIFF browser chrome", () => {
-  assert.match(globalsCss(), /--hugmeid-nav-top:\s*52px/);
-  assert.match(globalsCss(), /--hugmeid-browser-bottom:\s*64px/);
-  assert.match(appBrowserChrome(), /const chromeOffsets =/);
-  assert.match(appBrowserChrome(), /"--hugmeid-browser-bottom"/);
+test("detail CTAs use zero-based browser chrome offsets", () => {
+  assert.match(globalsCss(), /--hugmeid-nav-top:\s*0px/);
+  assert.match(globalsCss(), /--hugmeid-browser-bottom:\s*0px/);
+  assert.equal(existsSync(join(process.cwd(), "components/AppBrowserChrome.tsx")), false);
+  assert.doesNotMatch(appShell(), /AppBrowserChrome/);
+
+  // 固定 CTA バーのオフセットは DetailScaffold が唯一の実装で、値はトークン経由。
+  const scaffold = detailScaffold();
+  assert.match(scaffold, /bottom-browser\b/);
+  assert.match(scaffold, /pb-bottom-bar\b/);
+  assert.match(tailwindConfig(), /browser:\s*"var\(--hugmeid-browser-bottom, 0px\)"/);
+  assert.match(tailwindConfig(), /"bottom-bar":\s*"calc\(7rem \+ var\(--hugmeid-browser-bottom, 0px\)\)"/);
 
   for (const source of [jobDetail()]) {
-    assert.match(source, /pb-\[calc\(7rem\+var\(--hugmeid-browser-bottom\)\)\]/);
-    assert.match(source, /bottom-\[var\(--hugmeid-browser-bottom\)\]/);
+    assert.match(source, /<DetailScaffold/);
+    assert.match(source, /bottomBar=\{/);
     assert.doesNotMatch(source, /hugmeid-browser-bottom,64px/);
   }
 });
 
-test("connect page keeps runtime contact email at the server boundary", () => {
+test("support routes separate FAQ from contact and preserve the legacy redirect", () => {
   const clientSources = contactPanel();
 
-  assert.match(connectPage(), /<ContactPanel contactEmail=\{siteConfig\.contactEmail\} \/>/);
+  assert.match(contactPage(), /<ContactPanel contactEmail=\{siteConfig\.contactEmail\} \/>/);
   assert.match(contactPanel(), /mailto:\$\{contactEmail\}/);
   assert.doesNotMatch(clientSources, /@\/lib\/site|siteConfig/);
+  assert.match(faqPage(), /title="よくある質問"/);
+  assert.match(faqPage(), /listCachedFaqs/);
+  assert.match(faqPage(), /aria-label="よくある質問一覧"/);
+  assert.match(faqPage(), /href="\/contact"/);
+  assert.match(connectPage(), /permanentRedirect\("\/contact"\)/);
 });
 
 test("public navigation matches the final five-destination IA and legacy routes are absent", () => {
@@ -258,12 +276,12 @@ test("production deployment checklist documents release gates and boundary requi
     "npm run typecheck",
     "npm run lint",
     "npm run build",
-    "npm audit --audit-level=moderate",
+    "npm audit --omit=dev --audit-level=moderate",
     "Do not deploy while any of these are failing.",
     "A failing audit blocks production deployment",
-    "any future failure as a production deployment blocker",
-    "cloudsql/migrations/",
-    "cloudsql/seeds/",
+    "any failing release-gate command must be fixed by a focused remediation PR",
+    "scripts/cloudsql-migrate.mjs",
+    "scripts/cloudsql-verify.mjs",
     "LIFF ID token -> /api/auth/line/session -> Hugmeid session cookie",
     "Do not expose raw `line_uid`",
     "database passwords out of browser code",
@@ -292,7 +310,6 @@ test("admin auth contract docs require OAuth session + admin_users and reject de
     "GOOGLE_OAUTH_REDIRECT_URI",
     "ADMIN_SESSION_SECRET",
     "ADMIN_LOCAL_AUTH_BYPASS_EMAIL",
-    "HUGMEID_ADMIN_DEMO_MODE",
     "admin_users",
   ]) {
     assert.match(checklist, new RegExp(needle));
@@ -320,7 +337,7 @@ test("admin auth contract docs require OAuth session + admin_users and reject de
     assert.doesNotMatch(checklist, new RegExp(marker));
   }
 
-  assert.match(adminEnv, /must be unset|must not be set|must never be used in staging\/production|unset or empty/i);
+  assert.match(adminEnv, /must be unset|must not be set|must never be set|must never be used in staging\/production|unset or empty/i);
   assert.match(runbook, /No compatibility login stack outside this model|Do not add Firebase|app-level Google OAuth|`admin_users` row/);
   assert.match(runbook, /GOOGLE_OAUTH_REDIRECT_URI is not an OAuth callback URI|OAuth callback/i);
   assert.match(runbook, /\/auth\/callback/);
@@ -339,7 +356,6 @@ test("admin docs contain concrete production auth evidence slots", () => {
 
   for (const requiredLine of [
     "ADMIN_LOCAL_AUTH_BYPASS_EMAIL",
-    "HUGMEID_ADMIN_DEMO_MODE",
     "REVALIDATE_ADMIN_SECRET",
     "PUBLIC_APP_REVALIDATE_URL",
     "admin_users",

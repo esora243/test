@@ -105,41 +105,47 @@ async function fetchUserById(userId: string) {
   return rows[0] ?? null;
 }
 
-async function fetchUserByLineUid(lineUid: string) {
-  const { rows } = await dbQuery<UserRow>(
+async function fetchUserByIdWithClient(client: PoolClient, userId: string) {
+  const { rows } = await client.query<UserRow>(
     `
       ${USER_SELECT_SQL}
-      where u.line_uid = $1
+      where u.id = $1
       limit 1
     `,
-    [lineUid],
+    [userId],
   );
   return rows[0] ?? null;
 }
 
-export async function upsertUserByLineUid(lineUid: string): Promise<MeDto> {
-  const existing = await fetchUserByLineUid(lineUid);
-  if (existing) {
-    assertLoginUserCanReceiveSession(existing);
-    return mapUserToMe(existing);
-  }
+export async function upsertUserByLineUid(lineUid: string, legalConsentVersion: string): Promise<MeDto> {
+  return dbTransaction(async (client) => {
+    const inserted = await client.query<{ id: string }>(
+      `
+        insert into users (line_uid, line_login_provider)
+        values ($1, 'line_liff')
+        on conflict (line_uid) do update
+          set line_login_provider = excluded.line_login_provider
+        returning id::text
+      `,
+      [lineUid],
+    );
+    const user = inserted.rows[0] ? await fetchUserByIdWithClient(client, inserted.rows[0].id) : null;
+    if (!user) {
+      throw new Error("LINE user upsert returned no user");
+    }
+    assertLoginUserCanReceiveSession(user);
 
-  const inserted = await dbQuery<{ id: string }>(
-    `
-      insert into users (line_uid, line_login_provider)
-      values ($1, 'line_liff')
-      on conflict (line_uid) do update
-        set line_login_provider = excluded.line_login_provider
-      returning id::text
-    `,
-    [lineUid],
-  );
-  const user = inserted.rows[0] ? await fetchUserById(inserted.rows[0].id) : null;
-  if (!user) {
-    throw new Error("LINE user upsert returned no user");
-  }
-  assertLoginUserCanReceiveSession(user);
-  return mapUserToMe(user);
+    await client.query(
+      `
+        insert into user_legal_consents (user_id, version)
+        values ($1, $2)
+        on conflict (user_id, version) do nothing
+      `,
+      [user.id, legalConsentVersion],
+    );
+
+    return mapUserToMe(user);
+  });
 }
 
 export async function getMeForSession(session: AuthSessionPayload): Promise<MeDto | null> {

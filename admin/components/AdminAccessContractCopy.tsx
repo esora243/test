@@ -1,3 +1,5 @@
+import { Circle } from "lucide-react";
+
 type AdminAccessContractCopyProps = {
   className?: string;
   variant?: "denied" | "overview";
@@ -22,13 +24,13 @@ export function AdminAccessContractCopy({ className, variant = "overview" }: Adm
           </p>
           <ul className="space-y-1">
             <li className={bulletClassName}>
-              <span aria-hidden="true">•</span>
+              <Circle size={5} className="mt-1.5 shrink-0 fill-current" aria-hidden="true" />
               <span>
                 Googleアカウントでログインしても運営メンバーに登録されていない場合は利用できません。
               </span>
             </li>
             <li className={bulletClassName}>
-              <span aria-hidden="true">•</span>
+              <Circle size={5} className="mt-1.5 shrink-0 fill-current" aria-hidden="true" />
               <span>
                 運営メンバーに登録されていてもGoogleアカウントでのログインが必要です。
               </span>

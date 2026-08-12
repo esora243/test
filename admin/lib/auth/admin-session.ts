@@ -1,7 +1,6 @@
 import "server-only";
 
 import { dbQuery } from "../db/postgres";
-import { demoAdminIdentity, isAdminDemoMode } from "../demo";
 import { type AccessSource, localBypassEmail } from "./access";
 import { resolveAdminGoogleSessionEmail } from "./google-session";
 import { AdminAuthError, type AdminIdentity, type AdminRole } from "./types";
@@ -59,8 +58,6 @@ export async function lookupAdminUserByEmail(email: string): Promise<AdminIdenti
  * responses to avoid leaking which emails are provisioned.
  */
 export async function resolveAdminIdentity(source: AccessSource): Promise<AdminIdentity | null> {
-  if (isAdminDemoMode()) return demoAdminIdentity;
-
   const email = localBypassEmail() ?? resolveAdminGoogleSessionEmail(source);
   if (!email) return null;
 

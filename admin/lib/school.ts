@@ -2,7 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import { DEMO_UNIVERSITY_ID, demoSyllabusPages, isAdminDemoMode } from "./demo";
 import { writeAuditLog } from "./audit";
 import { NotFoundError, ValidationError } from "./errors";
 import { assertOrderedDateRange } from "./date-range";
@@ -67,10 +66,6 @@ export type SyllabusClassPatch = {
 };
 
 export async function listSyllabusPageRows(filters: SyllabusPageFilters = {}): Promise<SyllabusPageListRow[]> {
-  if (isAdminDemoMode()) {
-    return demoSyllabusPages.filter((row) => !filters.academicYear || row.academic_year === filters.academicYear);
-  }
-
   const conditions: string[] = [];
   const values: unknown[] = [];
 
@@ -111,44 +106,6 @@ export async function listSyllabusPageRows(filters: SyllabusPageFilters = {}): P
 export async function getSyllabusPageWithClasses(
   id: string,
 ): Promise<{ page: SyllabusPageDetailRow; classes: SyllabusClassEntryRow[] } | null> {
-  if (isAdminDemoMode()) {
-    const row = demoSyllabusPages.find((page) => page.id === id);
-    return row
-      ? {
-          page: {
-            ...row,
-            university_id: DEMO_UNIVERSITY_ID,
-            source_kind: "demo",
-            source_file_url: null,
-            parsed_json: {},
-            effective_start_date: "2026-04-01",
-            effective_end_date: "2026-09-30",
-            source_last_modified_at: row.updated_at,
-            synced_at: row.updated_at,
-            created_at: row.updated_at,
-          },
-          classes: [
-            {
-              id: "class-1",
-              class_key: "MON-1-DEMO",
-              title: "日本語コミュニケーション",
-              instructor: "Demo Teacher",
-              room: "A101",
-              location: "Main Campus",
-              schedule: { day: "mon", period: 1 },
-              source_type: "official",
-              is_official: true,
-              is_active: true,
-              revision_no: 1,
-              updated_at: row.updated_at,
-              resource_count: 2,
-              task_count: 1,
-            },
-          ],
-        }
-      : null;
-  }
-
   const { rows: pageRows } = await dbQuery<SyllabusPageDetailRow>(
     `
       select

@@ -1,5 +1,6 @@
 import { putClassTaskStatusForSession } from "@/lib/class-detail";
-import { putClassTaskStatusJson } from "@/lib/class-detail-route-handlers";
+import { notFoundResult } from "@/lib/api-results";
+import { parseTaskStatusBody } from "@/lib/class-detail-requests";
 import { guardedSessionJsonBodyRoute } from "@/lib/next-json-route";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,12 @@ export async function PUT(request: Request, { params }: RouteContext) {
   return guardedSessionJsonBodyRoute(
     request,
     { code: "class_task_status_save_failed", message: "Failed to save class task status" },
-    (session, body) => putClassTaskStatusJson({ putTaskStatus: putClassTaskStatusForSession }, session, taskId, body),
+    async (session, body) => {
+      const status = parseTaskStatusBody(body);
+      if (!status.ok) return status.result;
+      const result = await putClassTaskStatusForSession(session, taskId, status.value);
+      if (result === "not_found") return notFoundResult("Class or task is not available");
+      return { body: { ok: true, status: status.value } };
+    },
   );
 }

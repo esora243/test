@@ -3,7 +3,6 @@ import "server-only";
 import { listPendingCacheInvalidationRetries } from "./cache-invalidate";
 import { CONTENT_DRAFT_APPROVAL_STATUSES } from "./content-workflow";
 import { dbQuery, DatabaseConfigError } from "./db/postgres";
-import { demoDashboardData, isAdminDemoMode } from "./demo";
 
 export type DashboardCounts = {
   contents: {
@@ -39,8 +38,6 @@ async function countRows(sql: string, values: readonly unknown[] = []): Promise<
  * app/api/health/route.ts's pattern.
  */
 export async function loadDashboardData(): Promise<DashboardData> {
-  if (isAdminDemoMode()) return demoDashboardData();
-
   try {
     const [
       contentsTotal,

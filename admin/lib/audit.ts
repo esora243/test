@@ -2,7 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import { isAdminDemoMode } from "./demo";
 import type { AdminIdentity } from "./auth/types";
 
 export type AuditLogEntry = {
@@ -46,8 +45,6 @@ const ADMIN_ACCESS_DEDUPE_WINDOW = "30 minutes";
  * session, and layout-level calls keep the local bypass path audited too.
  */
 export async function recordAdminAccessEventIfNeeded(identity: AdminIdentity): Promise<void> {
-  if (isAdminDemoMode()) return;
-
   const { rows } = await dbQuery<{ recent: boolean }>(
     `select exists(
        select 1 from admin_audit_logs

@@ -20,6 +20,8 @@ Configure these values in Cloud Run and in local `.env.local` only when needed f
 | `GCS_PUBLIC_ASSET_BUCKET` | Server only | Required for admin-uploaded content images | Private bucket read by the public app's `GET /api/assets/public/...` proxy. Grant the public Cloud Run runtime service account `storage.objectViewer`; do not rely on `allUsers` public bucket access. |
 | `HUGMEID_DEPLOY_ENV` | Server only | Yes | Must be `staging` on the staging Cloud Run service and `production` on the production service. |
 | `HUGMEID_DATABASE_ENV` | Server only | Yes | Must match `HUGMEID_DEPLOY_ENV` and the Cloud SQL `app_environment.database_environment` sentinel; mismatches fail closed before database access. |
+| `HUGMEID_EXPECTED_DATABASE` | Migration/verification only | Yes for DB operations | Exact database name independently checked with its DB-owned environment attestation before any non-local migration. Do not set on the Cloud Run runtime. |
+| `HUGMEID_OPERATOR_LOGIN_ROLE` | Verification/restore only | Yes for DB operations | Must be the reviewed `postgres` administrative login retaining `CONNECT` after the target database revokes all `PUBLIC` database privileges. Do not set on Cloud Run. |
 | `CLOUD_SQL_CONNECTION_NAME` | Server only | Yes | Cloud SQL instance connection name, for example `project:region:instance`. |
 | `PGHOST` | Server only | Yes | Cloud Run Unix socket directory, `/cloudsql/<connection-name>`. |
 | `PGPORT` | Server only | Yes | PostgreSQL port, normally `5432`. |
@@ -38,7 +40,6 @@ Configure these values in Cloud Run and in local `.env.local` only when needed f
 | `GOOGLE_OAUTH_REDIRECT_URI` | Server only | Yes | OAuth callback URL for the admin app (e.g. `https://admin.hugmeid.com/auth/callback` or run.app callback). |
 | `ADMIN_SESSION_SECRET` | Server only | Yes | App session signing secret for admin runtime sessions. |
 | `ADMIN_LOCAL_AUTH_BYPASS_EMAIL` | Server only | Local only | Must be unset outside local development; staging/production must reject any non-empty value. |
-| `HUGMEID_ADMIN_DEMO_MODE` | Server only | Local only | Must be unset or empty in staging/production. |
 | `NEXT_PUBLIC_DEFAULT_APPLY_URL` | Browser | Optional | Fallback apply URL while per-job URLs are incomplete. |
 | `NEXT_PUBLIC_SYLLABUS_URL` | Browser | Optional | External syllabus link. |
 | `NEXT_PUBLIC_CONTACT_EMAIL` | Browser | Yes | Public support contact. |
@@ -63,18 +64,20 @@ Configure these values in Cloud Run and in local `.env.local` only when needed f
 - Configure separate staging and production admin services, for example `hugmeid-admin-staging` and `hugmeid-admin-production`.
 - Configure the admin app's own environment variables from `admin/.env.example`, including `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `ADMIN_SESSION_SECRET`, `GCS_PUBLIC_ASSET_BUCKET`, `GCS_PUBLIC_ASSET_BASE_URL`, and public-app revalidation settings.
 - Select one admin exposure model per environment (`run.app` or custom domain), and confirm the selected model is enforced consistently by DNS/ingress plus app auth session policy.
-- Attach the same target Cloud SQL instance with `--add-cloudsql-instances`, but use the separate `hugmeid_admin` database credential created by the admin migration.
+- Attach the same target Cloud SQL instance with `--add-cloudsql-instances`, but use a separate safe principal that inherits only `hugmeid_admin_runtime`.
 - Use a separate private asset bucket per environment. Grant the admin Cloud Run runtime service account write access only to the matching bucket, and set `GCS_PUBLIC_ASSET_BASE_URL` to the matching public app origin plus `/api/assets/public`.
 - Confirm `admin.hugmeid.com` or the environment-specific admin hostname points only to the admin Cloud Run service.
-- Confirm `HUGMEID_ADMIN_DEMO_MODE` is unset in staging/production and only used for local/demo runs.
 
 ## Cloud SQL
 
-- Apply migrations in `cloudsql/migrations/` in filename order.
-- Apply required lookup seeds in `cloudsql/seeds/`.
+- Follow `docs/cloudsql-rebaseline.md`; never apply the pre-release history or the empty-database baseline to an existing database.
+- Apply registered baseline/migrations/seeds only through `scripts/cloudsql-migrate.mjs`.
+- Verify versions, checksums, owners, role flags, memberships, and exact grants with `scripts/cloudsql-verify.mjs`.
 - Use separate staging and production Cloud SQL databases or instances.
-- Use separate least-privilege Cloud SQL application users and password secrets for staging and production runtime traffic.
-- Set the `app_environment` row to the target database environment after migrations: `update app_environment set value = 'staging' where key = 'database_environment';` for staging and `value = 'production'` for production.
+- Use separate least-privilege public/admin database principals and secrets for each environment. They inherit NOLOGIN capability roles and own no schema objects.
+- Revoke `CONNECT` and `TEMPORARY` from `PUBLIC` on each application database. Grant only `CONNECT` to that environment's exact public/admin principals and the reviewed operator principal; verify other environment logins cannot establish a new connection.
+- Provision production-v2 runtime logins only into undistributed Secrets, immediately remove any provider-created elevated membership and verify safety, then isolate the still-live production-v1 database with `restrict_legacy_database_connect.sql`. Prelock a new database before migration and run final runtime binding only after the disposable bootstrap login is fully removed.
+- Let the migration runner initialize `app_environment`; a mismatched existing sentinel aborts.
 - Keep the `rate_limit_buckets` table in the target Cloud SQL database so authenticated mutation limits are shared across Cloud Run instances.
 - Keep database passwords out of browser code, logs, documentation, and client bundles.
 - Keep the Cloud Run runtime service account scoped to the target Cloud SQL instance where possible.
@@ -107,14 +110,14 @@ npm run test
 npm run typecheck
 npm run lint
 npm run build
-npm audit --audit-level=moderate
+npm audit --omit=dev --audit-level=moderate
 
 cd admin
 npm run test
 npm run typecheck
 npm run lint
 npm run build
-npm audit --audit-level=moderate
+npm audit --omit=dev --audit-level=moderate
 ```
 
 Do not deploy while any of these are failing. Run both root and admin commands with Node.js 20.9.0+.
@@ -122,7 +125,12 @@ A failing audit blocks production deployment, and any failing release-gate comma
 
 ### Audit Remediation Status
 
-As of the release-candidate stabilization update, `npm audit --audit-level=moderate` passes after upgrading Next.js and pinning the PostCSS override used by the dependency tree. Keep the audit command in the release record, and treat any future failure as a production deployment blocker until a focused remediation PR lands and the audit gate passes.
+The deploy-blocking gate is
+`npm audit --omit=dev --audit-level=moderate`, matching CI and the dependencies
+that ship in the runtime image. Keep a full `npm audit` result in the release
+record as a separate development-tooling signal. Do not force an incompatible
+transitive major under ESLint or its plugins merely to suppress a dev-only
+advisory; remediate it through a compatible toolchain update and re-run lint.
 
 ## External launch readiness (verification evidence required)
 
@@ -161,8 +169,6 @@ gcloud run services describe "$ADMIN_SERVICE" --region="$REGION" --project="$PRO
   | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="ADMIN_SESSION_SECRET") | .valueFrom.secretKeyRef.name'
 gcloud run services describe "$ADMIN_SERVICE" --region="$REGION" --project="$PROJECT_ID" --format="json" \
   | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="ADMIN_LOCAL_AUTH_BYPASS_EMAIL") | .value'
-gcloud run services describe "$ADMIN_SERVICE" --region="$REGION" --project="$PROJECT_ID" --format="json" \
-  | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="HUGMEID_ADMIN_DEMO_MODE") | .value'
 export GOOGLE_OAUTH_REDIRECT_URI="$(gcloud run services describe "$ADMIN_SERVICE" --project="$PROJECT_ID" --region="$REGION" --format="json" \
   | jq -r '(.spec.template.spec.containers[0].env // [])[] | select(.name=="GOOGLE_OAUTH_REDIRECT_URI") | .value' | sed -n '1,1p')"
 [[ "$GOOGLE_OAUTH_REDIRECT_URI" == *"/auth/callback" ]] || { echo "GOOGLE_OAUTH_REDIRECT_URI must point to admin OAuth callback."; exit 1; }
@@ -178,7 +184,7 @@ fi
 Evidence:
 - [ ] `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, and `ADMIN_SESSION_SECRET` are set in the admin service env.
 - [ ] `GOOGLE_OAUTH_REDIRECT_URI` points at the selected exposure model (run.app callback or `admin.hugmeid.com` callback).
-- [ ] `ADMIN_LOCAL_AUTH_BYPASS_EMAIL`/`HUGMEID_ADMIN_DEMO_MODE` are not set in production/staging.
+- [ ] `ADMIN_LOCAL_AUTH_BYPASS_EMAIL` is not set in production/staging.
 - [ ] Admin Cloud Run exposure matches one of the accepted postures:
   - `run.app` direct: IAM may include `allUsers`/`allAuthenticatedUsers` because admin app sessions + `admin_users` are the production identity gate.
   - restricted/proxy: IAM does not include `allUsers`/`allAuthenticatedUsers`; transport protection is via ingress/proxy controls.
@@ -215,7 +221,7 @@ SQL
 
 Evidence:
 - [ ] Instance is healthy (running/online).
-- [ ] Both `hugmeid_app` and `hugmeid_admin` users exist in expected environments.
+- [ ] Separate public/admin runtime principals exist, pass `scripts/cloudsql-verify.mjs`, and inherit only their intended capability role.
 - [ ] `app_environment` sentinel matches service environment.
 - [ ] Active owner checks captured: active_owner_count = 2 for launch resilience target; total_owner_rows captured separately.
 - [ ] Every operator who can complete OAuth sign-in to the admin service also has an active
@@ -266,7 +272,6 @@ Evidence:
 - [ ] Admin `PUBLIC_APP_REVALIDATE_URL` equals the expected public revalidation endpoint (`https://<public-host>/api/admin/revalidate`).
 - [ ] `/api/admin/revalidate` smoke check succeeds with the correct secret and fails with an invalid secret.
 - [ ] Optionally: `gcloud secrets versions list <secret-name> --project="$PROJECT_ID"` verifies active secret lifecycle and controlled rollout.
-- [ ] `HUGMEID_ADMIN_DEMO_MODE` is not enabled in staging/production.
 
 ### 6) DNS and certificate readiness
 
@@ -289,14 +294,14 @@ Evidence:
 
 1. Confirm the latest `develop` commit is the intended staging release candidate.
 2. Confirm all production-readiness PRs for the current rollout are merged and CI is green.
-3. Apply Cloud SQL migrations and required lookup seeds to the staging database in order.
-4. Set staging Cloud SQL `app_environment.database_environment` to `staging`.
+3. Complete the reviewed staging clone-and-cutover rehearsal from `docs/cloudsql-rebaseline.md`.
+4. Run `npm run db:verify` against the new staging database and capture its evidence.
 5. Deploy `develop` to `hugmeid-web-staging` with staging database credentials and staging LINE/LIFF credentials.
 6. Confirm staging `/api/health` returns `db: "ok"` and `environment.deploy: "staging"`.
 7. Smoke test staging LIFF login, `/api/me`, bookmarks, timetable, and class detail personal APIs.
 8. Promote the verified commit to `main`.
-9. Apply Cloud SQL migrations and required lookup seeds to the production database in order.
-10. Set production Cloud SQL `app_environment.database_environment` to `production`.
+9. Complete the reviewed production clone-and-cutover, preserving approved admin/audit/asset state and the old recoverable database.
+10. Run `npm run db:verify` against the new production database and capture its evidence.
 11. Deploy `main` to `hugmeid-web-production` with production database credentials and production LINE/LIFF credentials.
 12. Smoke test production `/api/health`, LIFF login, `/api/me`, bookmarks, timetable, and class detail personal APIs.
 13. Confirm no raw LINE identifiers, service keys, LINE tokens, or internal error details are visible in API responses.

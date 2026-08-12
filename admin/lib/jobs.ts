@@ -2,13 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import {
-  DEMO_EMPLOYMENT_TYPE_ID,
-  DEMO_JOB_CATEGORY_ID,
-  DEMO_UNIVERSITY_ID,
-  demoJobs,
-  isAdminDemoMode,
-} from "./demo";
 import { writeAuditLog } from "./audit";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { assertValidSlug } from "./slug";
@@ -98,11 +91,6 @@ const LIST_SELECT = `
 `;
 
 export async function listJobRows(filters: JobRowFilters = {}): Promise<JobListRow[]> {
-  if (isAdminDemoMode()) {
-    const q = filters.q?.trim().toLowerCase();
-    return q ? demoJobs.filter((row) => `${row.title} ${row.company_name ?? ""}`.toLowerCase().includes(q)) : demoJobs;
-  }
-
   const conditions: string[] = [];
   const values: unknown[] = [];
   const q = typeof filters.q === "string" ? filters.q.trim() : "";
@@ -133,37 +121,6 @@ export async function listJobRows(filters: JobRowFilters = {}): Promise<JobListR
 }
 
 export async function getJobRowById(id: string): Promise<JobDetailRow | null> {
-  if (isAdminDemoMode()) {
-    const row = demoJobs.find((job) => job.id === id);
-    return row
-      ? {
-          ...row,
-          external_source: "demo",
-          external_id: id,
-          external_slug: "demo-job",
-          location_detail: "東京都渋谷区",
-          summary: "留学生歓迎のカフェスタッフ募集です。",
-          description_md: "接客、簡単なドリンク作成、店内清掃を担当します。",
-          company_type: "cafe",
-          salary_min: 1200,
-          salary_display: "時給 1,200円",
-          work_schedule: "週2日から",
-          requirements_summary: "日本語で日常会話ができる方",
-          requirements_list: ["日常会話レベルの日本語", "週2日以上"],
-          benefits: ["まかないあり", "シフト相談可"],
-          slug: "demo-job",
-          apply_url: "https://example.com/apply",
-          source_last_modified_at: row.updated_at,
-          synced_at: row.updated_at,
-          created_at: row.updated_at,
-          university_name: "Hugmeid Demo University",
-          job_category_id: DEMO_JOB_CATEGORY_ID,
-          employment_type_id: DEMO_EMPLOYMENT_TYPE_ID,
-          university_id: DEMO_UNIVERSITY_ID,
-        }
-      : null;
-  }
-
   const { rows } = await dbQuery<JobDetailRow>(
     `
       select

@@ -16,6 +16,7 @@ import {
   Database,
   Users,
   ScrollText,
+  Circle,
   type LucideIcon,
 } from "lucide-react";
 import { Toaster } from "sonner";
@@ -133,7 +134,7 @@ function NavGroups({
 function Wordmark() {
   return (
     <div className="flex items-center gap-2 px-2.5 py-1 text-sm font-semibold text-stone-900">
-      <span className="h-1.5 w-1.5 rounded-full bg-orange-600" aria-hidden="true" />
+      <Circle size={6} className="fill-orange-600 text-orange-600" aria-hidden="true" />
       Hugmeid Admin
     </div>
   );

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { LiffRootBridge } from "@/components/LiffRootBridge";
 
 export default function Home() {
-  redirect("/school");
+  return <LiffRootBridge />;
 }

@@ -2,15 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import {
-  addClassResourceJson,
-  addClassTaskJson,
-  getClassMemoJson,
-  listClassResourcesJson,
-  putClassMemoJson,
-  putClassTaskStatusJson,
-  upsertClassTagsJson,
-} from "../lib/class-detail-route-handlers";
 import { withRequiredSession } from "../lib/api-results";
 import {
   canAccessClass,
@@ -18,6 +9,11 @@ import {
   mapResourceRow,
   mapTagRow,
   mapTaskRow,
+  parseMemoBody,
+  parseResourceBody,
+  parseTagsBody,
+  parseTaskBody,
+  parseTaskStatusBody,
 } from "../lib/class-detail-requests";
 
 test("class detail access checks require an active class page from the same university", () => {
@@ -88,80 +84,28 @@ test("shared session boundary does not touch class-detail dependencies without a
   assert.equal(calls, 0);
 });
 
-test("class detail JSON handlers reject invalid inputs and preserve not-found contracts", async () => {
-  const session = { userId: "user-1" };
-
-  assert.equal(
-    (await addClassResourceJson({
-      addResource: async () => "created",
-    }, session, "class-1", { type: "zoom_url", url: "javascript:alert(1)" })).status,
-    400,
-  );
-  assert.deepEqual(
-    await upsertClassTagsJson({
-      upsertTags: async () => null,
-    }, session, "class-1", { tags: [{ label: "重要" }] }),
-    { body: { ok: false, error: { code: "not_found", message: "Class or task is not available" } }, status: 404 },
-  );
-  assert.equal(
-    (await putClassTaskStatusJson({
-      putTaskStatus: async () => "updated",
-    }, session, "task-1", { status: "done" })).status,
-    400,
-  );
-  assert.equal(
-    (await addClassTaskJson({
-      addTask: async () => "created",
-    }, session, "class-1", { title: "課題", dueAt: "2026-05-10T09:00" })).status,
-    400,
-  );
+test("class detail body parsers reject invalid inputs", () => {
+  assert.equal(parseResourceBody({ type: "zoom_url", url: "javascript:alert(1)" }).ok, false);
+  assert.equal(parseTaskStatusBody({ status: "done" }).ok, false);
+  assert.equal(parseTaskBody({ title: "課題", dueAt: "2026-05-10T09:00" }).ok, false);
 });
 
-test("class detail JSON handlers reject unsafe or oversized user content", async () => {
-  const session = { userId: "user-1" };
-
-  assert.equal(
-    (await addClassResourceJson({
-      addResource: async () => "created",
-    }, session, "class-1", { type: "material_url", title: "Material", url: "http://example.com/insecure" })).status,
-    400,
-  );
-  assert.equal(
-    (await addClassTaskJson({
-      addTask: async () => "created",
-    }, session, "class-1", { title: "x".repeat(121) })).status,
-    400,
-  );
-  assert.equal(
-    (await putClassMemoJson({
-      putMemo: async () => ({ classId: "class-1", body: "", updatedAt: null }),
-    }, session, "class-1", { body: "x".repeat(5001) })).status,
-    400,
-  );
-  assert.equal(
-    (await upsertClassTagsJson({
-      upsertTags: async () => [],
-    }, session, "class-1", { tags: [{ label: "valid", color: "red" }] })).status,
-    400,
-  );
+test("class detail body parsers reject unsafe or oversized user content", () => {
+  assert.equal(parseResourceBody({ type: "material_url", title: "Material", url: "http://example.com/insecure" }).ok, false);
+  assert.equal(parseTaskBody({ title: "x".repeat(121) }).ok, false);
+  assert.equal(parseMemoBody({ body: "x".repeat(5001) }).ok, false);
+  assert.equal(parseTagsBody({ tags: [{ label: "valid", color: "red" }] }).ok, false);
 });
 
-test("class task dueAt requires an explicit timezone before normalization", async () => {
-  const session = { userId: "user-1" };
-  let capturedDueAt: string | null = null;
+test("class task dueAt requires an explicit timezone before normalization", () => {
+  const parsed = parseTaskBody({ title: "課題", dueAt: "2026-05-10T09:00:00+09:00" });
 
-  const result = await addClassTaskJson({
-    addTask: async (_session, _classId, input) => {
-      capturedDueAt = input.dueAt;
-      return "created";
-    },
-  }, session, "class-1", { title: "課題", dueAt: "2026-05-10T09:00:00+09:00" });
-
-  assert.deepEqual(result, { body: { ok: true, created: true } });
-  assert.equal(capturedDueAt, "2026-05-10T00:00:00.000Z");
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.equal(parsed.value.dueAt, "2026-05-10T00:00:00.000Z");
 });
 
-test("class detail routes require a session before class data access", () => {
+test("class detail routes call services directly and require a session", () => {
   const routes = [
     "app/api/syllabus/classes/[classId]/resources/route.ts",
     "app/api/syllabus/classes/[classId]/tasks/route.ts",
@@ -175,6 +119,7 @@ test("class detail routes require a session before class data access", () => {
   for (const route of routes) {
     const source = readFileSync(join(process.cwd(), route), "utf8");
     assert.match(source, /sessionJsonRoute|guardedSessionJsonBodyRoute/);
+    assert.doesNotMatch(source, /route-handlers/);
   }
   assert.match(routeHelper, /readSessionFromCookies/);
   assert.match(routeHelper, /withRequiredSession/);

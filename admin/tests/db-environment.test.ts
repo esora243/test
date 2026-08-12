@@ -27,7 +27,7 @@ test("resolveDatabaseRuntimeEnvironment rejects staging and production database 
   );
 });
 
-test("resolveDatabaseRuntimeEnvironment accepts matching staging labels (used for the admin app's own hugmeid_admin connection)", () => {
+test("resolveDatabaseRuntimeEnvironment accepts matching staging labels for the admin runtime connection", () => {
   assert.deepEqual(
     resolveDatabaseRuntimeEnvironment(
       testEnv({ NODE_ENV: "production", HUGMEID_DEPLOY_ENV: "staging", HUGMEID_DATABASE_ENV: "staging" }),

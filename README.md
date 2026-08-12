@@ -32,13 +32,20 @@ Run these before opening a production-readiness PR:
 npm run test
 npm run typecheck
 npm run build
-npm audit --audit-level=moderate
+npm audit --omit=dev --audit-level=moderate
 ```
 
-`npm audit --audit-level=moderate` is intentionally listed as a release gate. A failing audit blocks production deployment until a focused remediation PR lands and the command passes.
+The runtime-only audit is intentionally listed as a release gate. A failure
+blocks production deployment until a focused remediation PR lands and the
+command passes. Record a full audit separately so development-tool advisories
+remain visible, but do not force incompatible transitive versions underneath
+the lint toolchain to make that report appear clean.
 
 ## Deployment
 
 Use [docs/production-deployment-checklist.md](docs/production-deployment-checklist.md) for the Cloud Run, Cloud SQL, LINE, and cutover checklist.
 
-Apply Cloud SQL migrations from `cloudsql/migrations/` and lookup seeds from `cloudsql/seeds/`.
+Use the checksum-registered Cloud SQL workflow in
+[`docs/cloudsql-rebaseline.md`](docs/cloudsql-rebaseline.md). New databases are
+created with `npm run db:migrate` and checked with `npm run db:verify`; never
+run the pre-release SQL history as a directory.

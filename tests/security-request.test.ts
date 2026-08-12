@@ -259,7 +259,7 @@ test("shared authenticated mutation helper applies user-scoped rate limiting", (
   const routeHelper = readFileSync(join(process.cwd(), "lib/next-json-route.ts"), "utf8");
   const profileRoute = readFileSync(join(process.cwd(), "app/api/me/profile/route.ts"), "utf8");
   const sharedRateLimit = readFileSync(join(process.cwd(), "lib/security/shared-rate-limit.ts"), "utf8");
-  const cloudSqlHardening = readFileSync(join(process.cwd(), "cloudsql/migrations/20260525000000_security_hardening.sql"), "utf8");
+  const cloudSqlBaseline = readFileSync(join(process.cwd(), "cloudsql/baseline/20260730000000_schema.sql"), "utf8");
 
   assert.match(routeHelper, /authenticated-mutation/);
   assert.match(routeHelper, /identity:\s*`user:\$\{session\.userId\}`/);
@@ -268,7 +268,7 @@ test("shared authenticated mutation helper applies user-scoped rate limiting", (
   assert.match(profileRoute, /rejectSharedRateLimitedRequest/);
   assert.match(sharedRateLimit, /rate_limit_buckets/);
   assert.match(sharedRateLimit, /on conflict \(namespace, identity, client_key\)/);
-  assert.match(cloudSqlHardening, /create table if not exists rate_limit_buckets/);
+  assert.match(cloudSqlBaseline, /CREATE TABLE public\.rate_limit_buckets/);
 });
 
 test("all mutating JSON API routes use the bounded JSON reader", () => {

@@ -1,7 +1,7 @@
 import { ImageOff, Trash2 } from "lucide-react";
 import { getAdminIdentityForPage } from "@/lib/auth/page-identity";
 import { AccessDenied } from "@/components/AccessDenied";
-import { listAssetRows, listAssetUsageForUrls } from "@/lib/assets";
+import { listAssetRows, listAssetUsageForAssetIds } from "@/lib/assets";
 import { DeleteAssetButton } from "./DeleteAssetButton";
 import { AssetUploadWidget } from "./AssetUploadWidget";
 import { singleStringParam } from "@/lib/query-params";
@@ -48,7 +48,7 @@ export default async function AssetsPage({
   const params = (await searchParams) ?? {};
   const showDeleted = singleStringParam(params.deleted) === "1";
   const assets = await listAssetRows(showDeleted ? { includeDeleted: true } : {});
-  const usageByUrl = await listAssetUsageForUrls(assets.map((asset) => asset.publicUrl));
+  const usageByAsset = await listAssetUsageForAssetIds(assets.map((asset) => asset.id));
 
   return (
     <div>
@@ -117,19 +117,31 @@ export default async function AssetsPage({
           </THead>
           <tbody>
             {assets.map((asset) => {
-              const usage = usageByUrl.get(asset.publicUrl) ?? [];
+              const usage = usageByAsset.get(asset.id) ?? [];
               const hasUsage = usage.length > 0;
               const status = statusOf(asset);
               const purgeBlockedByUsage = Boolean(asset.deletedAt) && !asset.purgedAt && hasUsage;
               return (
                 <Tr key={asset.id}>
                   <Td>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={asset.publicUrl}
-                      alt=""
-                      className="h-12 w-16 rounded-md border border-stone-200 object-cover"
-                    />
+                    {(() => {
+                      const webp = asset.variants
+                        .filter((variant) => variant.contentType === "image/webp")
+                        .sort((left, right) => left.width - right.width)[0];
+                      const avif = asset.variants.find(
+                        (variant) => variant.contentType === "image/avif" && variant.width === webp?.width,
+                      );
+                      return (
+                        <picture>
+                          {avif ? <source type="image/avif" srcSet={avif.publicUrl} /> : null}
+                          <img
+                            src={webp?.publicUrl ?? asset.publicUrl}
+                            alt=""
+                            className="h-12 w-16 rounded-md border border-stone-200 object-cover"
+                          />
+                        </picture>
+                      );
+                    })()}
                   </Td>
                   <TdMono>{asset.contentType}</TdMono>
                   <TdMono align="right">{formatBytes(asset.byteSize)}</TdMono>

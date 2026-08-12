@@ -1,9 +1,17 @@
 import type { AuthSessionPayload } from "@/lib/auth/types";
+import {
+  isCurrentLegalConsentVersion,
+  type LegalConsentVersion,
+} from "../legal-consent";
 
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
 
 const MIN_PRODUCTION_SESSION_SECRET_LENGTH = 32;
 const MAX_SESSION_TOKEN_LENGTH = 2048;
+
+export type ConsentedSessionClaims = AuthSessionPayload & {
+  legalConsentVersion: LegalConsentVersion;
+};
 
 export class SessionError extends Error {
   code: "session_secret_missing" | "session_invalid";
@@ -39,9 +47,17 @@ async function sign(value: string, secret = getSessionSecret()) {
   return createHmac("sha256", secret).update(value).digest("base64url");
 }
 
-export async function createSessionToken(payload: AuthSessionPayload, now = Date.now()) {
+export async function createSessionToken(payload: ConsentedSessionClaims, now = Date.now()) {
+  if (!isCurrentLegalConsentVersion(payload.legalConsentVersion)) {
+    throw new SessionError("session_invalid", "Current legal consent is required");
+  }
   const expiresAt = Math.floor(now / 1000) + SESSION_TTL_SECONDS;
-  const body = base64UrlEncode(JSON.stringify({ ...payload, exp: expiresAt }));
+  const body = base64UrlEncode(
+    JSON.stringify({
+      ...payload,
+      exp: expiresAt,
+    }),
+  );
   return `${body}.${await sign(body)}`;
 }
 
@@ -61,9 +77,24 @@ export async function verifySessionToken(token: string): Promise<AuthSessionPayl
     throw new SessionError("session_invalid", "Session signature is invalid");
   }
 
-  const parsed = JSON.parse(base64UrlDecode(body)) as AuthSessionPayload & { exp?: number };
-  if (!parsed.userId || typeof parsed.exp !== "number" || parsed.exp <= Math.floor(Date.now() / 1000)) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(base64UrlDecode(body));
+  } catch {
     throw new SessionError("session_invalid", "Session payload is invalid");
   }
-  return { userId: parsed.userId };
+  if (!parsed || typeof parsed !== "object") {
+    throw new SessionError("session_invalid", "Session payload is invalid");
+  }
+  const candidate = parsed as Record<string, unknown>;
+  if (
+    typeof candidate.userId !== "string" ||
+    !candidate.userId ||
+    typeof candidate.exp !== "number" ||
+    candidate.exp <= Math.floor(Date.now() / 1000) ||
+    !isCurrentLegalConsentVersion(candidate.legalConsentVersion)
+  ) {
+    throw new SessionError("session_invalid", "Session payload is invalid");
+  }
+  return { userId: candidate.userId };
 }

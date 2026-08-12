@@ -19,6 +19,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hugmeid_ci
+          POSTGRES_PASSWORD: hugmeid-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hugmeid_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -36,6 +50,16 @@ jobs:
       - name: Run tests
         run: npm run test
 
+      - name: Verify Cloud SQL baseline
+        run: npm run test:cloudsql
+        env:
+          HUGMEID_DB_TEST_ALLOW_DESTRUCTIVE: "1"
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: hugmeid_ci
+          PGUSER: postgres
+          PGPASSWORD: hugmeid-ci-only
+
       - name: Run lint
         run: npm run lint
 
@@ -46,7 +70,7 @@ jobs:
         run: npm run build
 
       - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+        run: npm audit --omit=dev --audit-level=moderate
 
   admin-verify:
     name: Admin verify
@@ -83,4 +107,4 @@ jobs:
         run: npm run build
 
       - name: Audit dependencies
-        run: npm audit --audit-level=moderate
+        run: npm audit --omit=dev --audit-level=moderate

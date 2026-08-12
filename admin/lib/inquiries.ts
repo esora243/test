@@ -2,13 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import {
-  DEMO_ACTIVITY_ID,
-  DEMO_CONTENT_PUBLISHED_ID,
-  DEMO_JOB_ID,
-  demoInquiries,
-  isAdminDemoMode,
-} from "./demo";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { relatedTypePredicate } from "./inquiry-filters";
 
@@ -81,14 +74,6 @@ const METADATA_SELECT = `
 export async function listInquiryMetadataRows(
   filters: InquiryMetadataFilters = {},
 ): Promise<InquiryMetadataRow[]> {
-  if (isAdminDemoMode()) {
-    return demoInquiries.filter((row) => {
-      if (filters.status && row.status !== filters.status) return false;
-      if (filters.intent && row.intent !== filters.intent) return false;
-      return true;
-    });
-  }
-
   const conditions: string[] = [];
   const values: unknown[] = [];
 
@@ -163,21 +148,6 @@ const DETAIL_SELECT = `
 `;
 
 export async function getInquiryDetailRow(id: string): Promise<InquiryDetailRow | null> {
-  if (isAdminDemoMode()) {
-    const row = demoInquiries.find((inquiry) => inquiry.id === id);
-    return row
-      ? {
-          ...row,
-          user_id: "demo-user-123456789",
-          job_id: row.related_type === "job" ? DEMO_JOB_ID : null,
-          activity_id: row.related_type === "activity" ? DEMO_ACTIVITY_ID : null,
-          content_id: row.related_type === "content" ? DEMO_CONTENT_PUBLISHED_ID : null,
-          message: "アルバイト応募前に相談したいです。勤務時間について確認できますか？",
-          updated_at: row.created_at,
-        }
-      : null;
-  }
-
   const { rows } = await dbQuery<InquiryDetailRow>(DETAIL_SELECT, [id]);
   return rows[0] ?? null;
 }
@@ -196,13 +166,11 @@ export async function loadInquiryDetailForOwner(
   const row = await getInquiryDetailRow(id);
   if (!row) throw new NotFoundError("Inquiry not found");
 
-  if (!isAdminDemoMode()) {
-    await dbQuery(
-      `insert into admin_audit_logs (actor_admin_id, action, resource_type, resource_id, metadata)
-       values ($1, 'inquiry.view_detail', 'inquiries', $2, '{}'::jsonb)`,
-      [ownerAdminId, id],
-    );
-  }
+  await dbQuery(
+    `insert into admin_audit_logs (actor_admin_id, action, resource_type, resource_id, metadata)
+     values ($1, 'inquiry.view_detail', 'inquiries', $2, '{}'::jsonb)`,
+    [ownerAdminId, id],
+  );
 
   const { user_id, ...rest } = row;
   return { ...rest, user_id_masked: maskUserId(user_id) };

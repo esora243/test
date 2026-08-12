@@ -18,6 +18,13 @@ export type ContentDetailDto = ContentListItemDto & {
   relatedJobSlug: string | null;
 };
 
+export type FaqItemDto = {
+  id: string;
+  slug: string;
+  question: string;
+  answer: string;
+};
+
 export type ContentBookmarkDto = {
   id: string;
   type: "content";

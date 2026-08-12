@@ -1,19 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Save } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { parseProfileOptionsResponse, type ProfileOptionsDto } from "@/lib/auth/types";
 import { useAuth } from "@/components/AuthContext";
-
-type ProfileForm = {
-  gender: string;
-  graduationYear: number | null;
-  universityId: string;
-  clubIds: string[];
-  desiredSpecialtyId: string | null;
-};
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Container } from "@/components/ui/Container";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { OptionSelector } from "@/components/ui/OptionSelector";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { parseProfileOptionsResponse, type ProfileOptionsDto } from "@/lib/auth/types";
+import {
+  applySingleValue,
+  buildProfilePayload,
+  canSaveProfile,
+  emptyProfileForm,
+  PROFILE_FIELDS,
+  profileFormFromMe,
+  singleValueOf,
+  type ProfileFormState,
+} from "@/lib/profile-form";
 
 export function ProfileEditPageClient() {
   const router = useRouter();
@@ -22,13 +31,7 @@ export function ProfileEditPageClient() {
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [profile, setProfile] = useState<ProfileForm>({
-    gender: "",
-    graduationYear: null,
-    universityId: "",
-    clubIds: [],
-    desiredSpecialtyId: null,
-  });
+  const [profile, setProfile] = useState<ProfileFormState>(emptyProfileForm);
 
   const loadOptions = useCallback(async () => {
     if (!isLoggedIn) return;
@@ -36,7 +39,7 @@ export function ProfileEditPageClient() {
     setOptionsError(null);
     try {
       const response = await fetch("/api/profile/options");
-      const data = await response.json() as unknown;
+      const data = (await response.json()) as unknown;
       const item = parseProfileOptionsResponse(data);
       if (!response.ok || !item) throw new Error("プロフィール選択肢を読み込めませんでした");
       setOptions(item);
@@ -54,13 +57,7 @@ export function ProfileEditPageClient() {
 
   useEffect(() => {
     if (!me) return;
-    setProfile({
-      gender: me.gender ?? "",
-      graduationYear: me.graduationYear,
-      universityId: me.university?.id ?? "",
-      clubIds: me.clubs.map((club) => club.id),
-      desiredSpecialtyId: me.desiredSpecialty?.id ?? null,
-    });
+    setProfile(profileFormFromMe(me));
   }, [me]);
 
   const handleSave = async () => {
@@ -73,15 +70,12 @@ export function ProfileEditPageClient() {
       const response = await fetch("/api/me/profile", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          gender: profile.gender || null,
-          universityId: profile.universityId,
-          graduationYear: profile.graduationYear,
-          clubIds: profile.clubIds,
-          desiredSpecialtyId: profile.desiredSpecialtyId,
-          consentMarketing: Boolean(me?.consentMarketingAt),
-          pushEnabled: me?.pushEnabled ?? false,
-        }),
+        body: JSON.stringify(
+          buildProfilePayload(profile, {
+            consentMarketing: Boolean(me?.consentMarketingAt),
+            pushEnabled: me?.pushEnabled ?? false,
+          }),
+        ),
       });
       if (!response.ok) throw new Error("プロフィール更新に失敗しました");
       await refreshMe();
@@ -94,99 +88,94 @@ export function ProfileEditPageClient() {
     }
   };
 
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => router.push("/profile")}
+      aria-label="マイページへ戻る"
+      className="inline-flex min-h-tap min-w-tap items-center justify-center rounded-pill text-secondary transition-colors hover:bg-brand-50 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+    >
+      <ArrowLeft size={20} aria-hidden="true" />
+    </button>
+  );
+
+  const shell = (children: React.ReactNode, actions?: React.ReactNode) => (
+    <div className="min-h-screen bg-surface-canvas pb-20">
+      <PageHeader sticky title="プロフィール編集" actions={actions ?? backButton} />
+      <Container className="space-y-section py-section">{children}</Container>
+    </div>
+  );
+
   if (!hydrated) {
-    return <div className="min-h-screen bg-[#F2F4F8]" />;
+    return shell(<LoadingState label="プロフィールを読み込んでいます" />);
   }
 
   if (!isLoggedIn) {
-    return (
-      <div className="min-h-screen bg-[#F2F4F8] pb-20">
-        <div className="w-full max-w-lg mx-auto px-4 py-10">
-          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
-          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center shadow-sm">
-            <h1 className="text-lg font-bold text-gray-800 mb-2">プロフィール編集</h1>
-            <p className="text-sm text-gray-500 mb-6">プロフィールを編集するにはログインが必要です。</p>
-            <button onClick={openLoginModal} className="w-full rounded-xl bg-brand-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-600">
-              LINEでログインする
-            </button>
-          </div>
-        </div>
-      </div>
+    return shell(
+      <Card className="p-8 text-center">
+        <p className="text-lead font-bold text-primary">ログインが必要です</p>
+        <p className="mb-6 mt-2 text-body text-secondary">プロフィールを編集するにはログインが必要です。</p>
+        <Button fullWidth onClick={openLoginModal}>
+          LINEでログインする
+        </Button>
+      </Card>,
     );
   }
 
-  if (!options) {
-    return (
-      <div className="min-h-screen bg-[#F2F4F8] pb-20">
-        <div className="w-full max-w-lg mx-auto px-4 py-10">
-          <button onClick={() => router.push("/profile")} className="mb-6 text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
-          <div className="bg-white rounded-2xl border border-brand-100 p-8 text-center shadow-sm">
-            <h1 className="text-lg font-bold text-gray-800 mb-2">プロフィール編集</h1>
-            <p className="text-sm text-gray-500 mb-6">
-              {optionsLoading ? "プロフィール選択肢を読み込んでいます。" : optionsError ?? "プロフィール選択肢を読み込めませんでした。"}
-            </p>
-            {!optionsLoading ? (
-              <button onClick={() => void loadOptions()} className="w-full rounded-xl bg-brand-500 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-600">
-                再読み込み
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </div>
+  if (optionsLoading || !options) {
+    return shell(
+      optionsLoading ? (
+        <LoadingState label="プロフィール選択肢を読み込んでいます" />
+      ) : (
+        <ErrorState
+          title="プロフィール選択肢を読み込めませんでした"
+          description="通信状態を確認して、もう一度お試しください。"
+          detail={optionsError}
+          action={
+            <Button variant="secondary" onClick={() => void loadOptions()}>
+              再読み込み
+            </Button>
+          }
+        />
+      ),
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#F2F4F8] pb-20">
-      <div className="w-full max-w-lg mx-auto">
-        <div className="sticky top-[110px] z-30 bg-white border-b border-brand-100 px-4 py-4 flex items-center gap-3 shadow-sm">
-          <button onClick={() => router.push("/profile")} className="text-gray-600 hover:text-brand-500"><ArrowLeft size={24} /></button>
-          <h1 className="text-lg font-bold text-gray-800 flex-1">プロフィール編集</h1>
-          <button onClick={handleSave} disabled={saving || !profile.universityId || !profile.graduationYear} className="flex items-center gap-1.5 bg-brand-500 disabled:bg-gray-300 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-brand-600 active:scale-95 transition-all"><Save size={16} /> {saving ? "保存中" : "保存"}</button>
-        </div>
-        <div className="p-4 space-y-6 animate-fade-in">
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">性別</label>
-            <div className="grid grid-cols-2 gap-2">
-              {options.genders.map((opt) => (
-                <button key={opt} onClick={() => setProfile((prev) => ({ ...prev, gender: opt }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.gender === opt ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{opt}</button>
-              ))}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">卒業年度</label>
-            <div className="grid grid-cols-2 gap-2">
-              {options.graduationYears.map((year) => (
-                <button key={year} onClick={() => setProfile((prev) => ({ ...prev, graduationYear: year }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.graduationYear === year ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{year}年卒</button>
-              ))}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">大学名</label>
-            <div className="grid grid-cols-1 gap-2">
-              {options.universities.map((university) => (
-                <button key={university.id} onClick={() => setProfile((prev) => ({ ...prev, universityId: university.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium text-left transition-all ${profile.universityId === university.id ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{university.name}</button>
-              ))}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">部活・サークル（任意）</label>
-            <div className="grid grid-cols-2 gap-2">
-              {options.clubs.map((club) => (
-                <button key={club.id} onClick={() => setProfile((prev) => ({ ...prev, clubIds: prev.clubIds.includes(club.id) ? [] : [club.id] }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.clubIds.includes(club.id) ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{club.name}</button>
-              ))}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-4 shadow-sm border border-brand-50">
-            <label className="text-xs font-bold text-gray-500 mb-3 block">希望診療科（任意）</label>
-            <div className="grid grid-cols-2 gap-2">
-              {options.specialties.map((specialty) => (
-                <button key={specialty.id} onClick={() => setProfile((prev) => ({ ...prev, desiredSpecialtyId: specialty.id }))} className={`py-2.5 px-3 rounded-lg text-sm font-medium transition-all ${profile.desiredSpecialtyId === specialty.id ? "bg-brand-500 text-white shadow-md" : "bg-gray-50 text-gray-700 hover:bg-brand-50 border border-gray-100"}`}>{specialty.name}</button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+  const saveAction = (
+    <>
+      {backButton}
+      <Button size="sm" disabled={saving || !canSaveProfile(profile)} onClick={() => void handleSave()}>
+        <Save size={16} aria-hidden="true" /> {saving ? "保存中" : "保存"}
+      </Button>
+    </>
+  );
+
+  return shell(
+    // /register と同じ OptionSelector を使う。選択済みの表現も 1 種類 (反転) に揃う。
+    PROFILE_FIELDS.map((field) => (
+      <Card key={field.key} className="p-4">
+        {field.multiple ? (
+          <OptionSelector
+            mode="multiple"
+            legend={field.legend}
+            description={field.optional ? "（任意・複数選択できます）" : undefined}
+            columns={field.columns}
+            options={field.options(options)}
+            value={profile.clubIds}
+            onChange={(clubIds) => setProfile((prev) => ({ ...prev, clubIds }))}
+          />
+        ) : (
+          <OptionSelector
+            legend={field.legend}
+            description={field.optional ? "（任意）" : undefined}
+            columns={field.columns}
+            options={field.options(options)}
+            value={singleValueOf(profile, field.key)}
+            onChange={(id) => setProfile((prev) => applySingleValue(prev, field.key, id))}
+          />
+        )}
+      </Card>
+    )),
+    saveAction,
   );
 }

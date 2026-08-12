@@ -2,7 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { getActivityBySlug, listActivities } from "@/lib/activities";
-import { getContentBySlug, listContents } from "@/lib/contents";
+import { getContentBySlug, listContents, listFaqs } from "@/lib/contents";
 import { getJobBySlug, listJobs } from "@/lib/jobs";
 import { listTimetableClasses } from "@/lib/timetable";
 import { getProfileOptions } from "@/lib/users";
@@ -36,6 +36,11 @@ export const getCachedActivityBySlug = unstable_cache(
 );
 
 export const listCachedContents = unstable_cache(async () => listContents(), ["public-contents-v1"], {
+  revalidate: 30,
+  tags: ["contents"],
+});
+
+export const listCachedFaqs = unstable_cache(async () => listFaqs(), ["public-faqs-v1"], {
   revalidate: 30,
   tags: ["contents"],
 });

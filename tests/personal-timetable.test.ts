@@ -2,16 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import {
-  addUserTimetableClassJson,
-  getUserTimetableJson,
-  removeUserTimetableClassJson,
-} from "../lib/timetable-route-handlers";
 import { withRequiredSession } from "../lib/api-results";
 import {
   buildUserTimetableResponse,
   canAccessTimetableClass,
   mapUserTimetableEntryRow,
+  parseTimetableClassIdBody,
   type UserTimetableEntryRow,
 } from "../lib/timetable-requests";
 
@@ -137,7 +133,12 @@ test("personal timetable routes require a session before personal data access", 
 
   assert.match(listRoute, /sessionJsonRoute/);
   assert.match(listRoute, /guardedSessionJsonBodyRoute/);
+  assert.match(listRoute, /listUserTimetableForSession/);
+  assert.match(listRoute, /addUserTimetableClassForSession/);
   assert.match(itemRoute, /guardedSessionJsonRoute/);
+  assert.match(itemRoute, /removeUserTimetableClassForSession/);
+  assert.doesNotMatch(listRoute, /route-handlers/);
+  assert.doesNotMatch(itemRoute, /route-handlers/);
   assert.match(routeHelper, /readSessionFromCookies/);
   assert.match(routeHelper, /withRequiredSession/);
   assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);
@@ -159,19 +160,12 @@ test("shared session boundary does not touch timetable dependencies without a se
   assert.equal(calls, 0);
 });
 
-test("personal timetable JSON handlers preserve inactive class and remove-missing contracts", async () => {
-  const session = { userId: "user-1" };
+test("personal timetable routes preserve inactive class and remove-missing contracts", () => {
+  const listRoute = readFileSync(join(process.cwd(), "app/api/me/timetable/route.ts"), "utf8");
+  const itemRoute = readFileSync(join(process.cwd(), "app/api/me/timetable/classes/[classId]/route.ts"), "utf8");
 
-  assert.deepEqual(
-    await addUserTimetableClassJson({
-      addClass: async () => "not_found",
-    }, session, { classId: "inactive-class" }),
-    { body: { ok: false, error: { code: "not_found", message: "Class is not available" } }, status: 404 },
-  );
-  assert.deepEqual(
-    await removeUserTimetableClassJson({
-      removeClass: async () => "removed",
-    }, session, "missing-class"),
-    { body: { ok: true, removed: true } },
-  );
+  assert.equal(parseTimetableClassIdBody({ classId: "inactive-class" }), "inactive-class");
+  assert.equal(parseTimetableClassIdBody({}), null);
+  assert.match(listRoute, /notFoundResult\("Class is not available"\)/);
+  assert.match(itemRoute, /\{ body: \{ ok: true, removed: true \} \}/);
 });

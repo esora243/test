@@ -1,24 +1,27 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { MeDto } from "@/lib/auth/types";
 import { readRequiredApiJson } from "@/lib/api-client";
-import { getLiffIdToken, initLiff, loginWithLiff, logoutFromLiff, type LiffState } from "@/lib/liff/client";
+import {
+  clearPendingLegalConsent,
+  readPendingLegalConsent,
+  storePendingLegalConsent,
+} from "@/lib/auth/pending-legal-consent";
+import { hasSessionHintCookie } from "@/lib/auth/session-hint";
+import type { LegalConsentVersion } from "@/lib/legal-consent";
+import { getLiffIdToken, initLiff, loginWithLiff, logoutFromLiff } from "@/lib/liff/client";
 
 type AuthContextType = {
   isLoggedIn: boolean;
   openLoginModal: () => void;
   closeLoginModal: () => void;
   isLoginModalOpen: boolean;
-  login: () => Promise<"authenticated" | "redirecting">;
+  login: (legalConsentVersion: LegalConsentVersion) => Promise<"authenticated" | "redirecting">;
   logout: () => Promise<void>;
   hydrated: boolean;
-  initializing: boolean;
   error: string | null;
   me: MeDto | null;
-  isLiffInClient: boolean;
-  canShare: boolean;
-  canClose: boolean;
   refreshMe: () => Promise<void>;
 };
 
@@ -27,17 +30,24 @@ type ApiMeSuccess = { ok: true; item: MeDto };
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 async function fetchMe() {
+  // セッションが無いことが確定しているときはリクエストを送らない。
+  // 未ログイン訪問者の `/api/me` 401 が、全ルートでコンソールエラーとして
+  // 残っていた (想定内の 401 なのに「壊れている」ように見える)。
+  if (!hasSessionHintCookie()) return null;
   const response = await fetch("/api/me", { cache: "no-store" });
-  if (response.status === 401) return null;
+  if (response.status === 401) {
+    await fetch("/api/auth/line/session", { method: "DELETE" }).catch(() => undefined);
+    return null;
+  }
   const data = await readRequiredApiJson<ApiMeSuccess>(response, "プロフィールの取得に失敗しました");
   return data.item;
 }
 
-async function createLineSession(idToken: string) {
+async function createLineSession(idToken: string, legalConsentVersion: LegalConsentVersion) {
   const response = await fetch("/api/auth/line/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ idToken }),
+    body: JSON.stringify({ idToken, legalConsentVersion }),
   });
   const data = await readRequiredApiJson<ApiMeSuccess>(response, "LINEセッションの作成に失敗しました");
   return data.item;
@@ -53,36 +63,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeDto | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [initializing, setInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [liffState, setLiffState] = useState<LiffState>({
-    isConfigured: false,
-    isInClient: false,
-    isLoggedIn: false,
-    canShare: false,
-    canClose: false,
-  });
 
   const refreshMe = useCallback(async () => {
     const nextMe = await fetchMe();
     setMe(nextMe);
   }, []);
 
-  const login = useCallback(async () => {
+  const login = useCallback(async (legalConsentVersion: LegalConsentVersion) => {
     setError(null);
     try {
       const state = await initLiff();
-      setLiffState(state);
 
       if (state.isConfigured) {
         if (!state.isLoggedIn) {
+          if (!storePendingLegalConsent(legalConsentVersion)) {
+            throw new Error(
+              "規約への同意情報を保存できませんでした。ブラウザ設定を確認して、もう一度お試しください。",
+            );
+          }
           setError("LINEログイン画面を開いています。画面が変わらない場合は、LINE内で開き直してください。");
           await loginWithLiff();
           return "redirecting";
         }
         const idToken = await getLiffIdToken();
         if (!idToken) throw new Error("LINE ID token を取得できませんでした");
-        setMe(await createLineSession(idToken));
+        setMe(await createLineSession(idToken, legalConsentVersion));
+        clearPendingLegalConsent();
         setIsLoginModalOpen(false);
         return "authenticated";
       }
@@ -98,26 +105,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/line/session", { method: "DELETE" });
     await logoutFromLiff().catch(() => undefined);
+    clearPendingLegalConsent();
     setMe(null);
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setInitializing(true);
       setError(null);
       try {
         const state = await initLiff();
         if (cancelled) return;
-        setLiffState(state);
 
         if (state.isConfigured && state.isLoggedIn) {
           const currentMe = await fetchMe();
           if (currentMe) {
             setMe(currentMe);
+            clearPendingLegalConsent();
           } else {
-            const idToken = await getLiffIdToken();
-            if (idToken) setMe(await createLineSession(idToken));
+            const legalConsentVersion = readPendingLegalConsent();
+            if (legalConsentVersion) {
+              const idToken = await getLiffIdToken();
+              if (idToken) {
+                setMe(await createLineSession(idToken, legalConsentVersion));
+                clearPendingLegalConsent();
+              }
+            }
           }
         } else {
           setMe(await fetchMe());
@@ -127,7 +140,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } finally {
         if (!cancelled) {
           setHydrated(true);
-          setInitializing(false);
         }
       }
     })();
@@ -145,15 +157,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       hydrated,
-      initializing,
       error,
       me,
-      isLiffInClient: liffState.isInClient,
-      canShare: liffState.canShare,
-      canClose: liffState.canClose,
       refreshMe,
     }),
-    [error, hydrated, initializing, isLoginModalOpen, liffState.canClose, liffState.canShare, liffState.isInClient, login, logout, me, refreshMe],
+    [error, hydrated, isLoginModalOpen, login, logout, me, refreshMe],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

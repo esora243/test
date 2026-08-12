@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Plus, Search } from "lucide-react";
+import { CalendarDays, FileText, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { AuthBoundary } from "@/components/AuthBoundary";
 import { useAuth } from "@/components/AuthContext";
+import { Container } from "@/components/ui/Container";
+import { FilterChip, FilterChipGroup } from "@/components/ui/FilterChip";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { readRequiredApiJson } from "@/lib/api-client";
 import { siteConfig } from "@/lib/site";
 import type {
@@ -32,16 +35,16 @@ type SchoolPageClientProps = {
   initialSharedClassesError: string | null;
 };
 
-const TAB_BUTTONS: Array<{ key: SchoolWorkspaceTab; label: string; icon: string }> = [
-  { key: "timetable", label: "次の情報＋時間割", icon: "📅" },
-  { key: "syllabus", label: "シラバス", icon: "📄" },
+const TAB_BUTTONS: Array<{ key: SchoolWorkspaceTab; label: string; icon: LucideIcon }> = [
+  { key: "timetable", label: "次の情報＋時間割", icon: CalendarDays },
+  { key: "syllabus", label: "シラバス", icon: FileText },
 ];
 
 function SchoolWorkspaceInner({
-  initialSharedClasses,
+  initialSharedClasses: sharedClasses,
   initialDays,
   initialPeriods,
-  initialSharedClassesError,
+  initialSharedClassesError: sharedClassesError,
 }: SchoolPageClientProps) {
   const { hydrated: authHydrated, isLoggedIn, me, openLoginModal } = useAuth();
   const userId = me?.id ?? null;
@@ -55,10 +58,7 @@ function SchoolWorkspaceInner({
   const [myTimetableGrid, setMyTimetableGrid] = useState<TimetableGridDto>(() => emptyTimetableGrid());
   const [myClasses, setMyClasses] = useState<TimetableClassDto[]>([]);
   const [myTimetableUserId, setMyTimetableUserId] = useState<string | null>(null);
-  const [sharedClasses] = useState<TimetableClassDto[]>(initialSharedClasses);
-  const loadingSharedClasses = false;
   const [loadingMyTimetable, setLoadingMyTimetable] = useState(false);
-  const [sharedClassesError] = useState<string | null>(initialSharedClassesError);
   const [myTimetableError, setMyTimetableError] = useState<string | null>(null);
   const [mutatingClassIds, setMutatingClassIds] = useState<Set<string>>(() => new Set());
   const myTimetableRequestId = useRef(0);
@@ -253,58 +253,27 @@ function SchoolWorkspaceInner({
   }
 
   return (
-    <div className="w-full max-w-lg mx-auto pb-8 bg-white min-h-screen animate-fade-in">
-      {/* 見出し + 右上アイコン群 */}
-      <div className="sticky top-0 z-30 bg-white border-b border-gray-100 px-4 py-4">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-2xl font-bold text-gray-800">学校</h2>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setActiveTab("syllabus")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
-              title="授業を追加"
-              aria-label="授業を追加"
-            >
-              <Plus size={16} />
-            </button>
-            <button
-              onClick={() => setActiveTab("syllabus")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
-              title="シラバスを検索"
-              aria-label="シラバスを検索"
-            >
-              <Search size={16} />
-            </button>
-            <button
-              onClick={() => setActiveTab("timetable")}
-              className="w-9 h-9 rounded-full border border-gray-200 flex items-center justify-center text-gray-600 hover:bg-brand-50 hover:text-brand-500 hover:border-brand-200 transition-colors"
-              title="今週の時間割へ"
-              aria-label="今週の時間割へ"
-            >
-              <CalendarDays size={16} />
-            </button>
-          </div>
-        </div>
+    // 他ルートと同じ canvas 地の上にカードを置く。/school だけ白地にしない。
+    <div className="bg-surface-canvas pb-8">
+      {/*
+        右上にあった Plus / Search / CalendarDays の 3 ボタンは、いずれも下の
+        タブと同じ動作 (実質 2 種類) だったため廃止した。切り替えはタブに一本化する。
+      */}
+      <PageHeader sticky title="学校" description="時間割とシラバスをまとめて確認">
+        <FilterChipGroup label="学校の表示切り替え">
+          {TAB_BUTTONS.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <FilterChip key={tab.key} selected={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}>
+                <Icon size={15} aria-hidden="true" />
+                <span>{tab.label}</span>
+              </FilterChip>
+            );
+          })}
+        </FilterChipGroup>
+      </PageHeader>
 
-        <div className="flex gap-2 overflow-x-auto hide-scrollbar">
-          {TAB_BUTTONS.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key as SchoolWorkspaceTab)}
-              className={`shrink-0 px-4 py-2.5 rounded-xl text-sm font-bold transition-all flex items-center gap-1.5 ${
-                activeTab === tab.key
-                  ? "bg-brand-500 text-white shadow-md"
-                  : "bg-gray-50 text-gray-600 hover:bg-brand-50"
-              }`}
-            >
-              <span aria-hidden="true">{tab.icon}</span>
-              <span>{tab.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="px-3 pt-4">
+      <Container className="py-section">
         {activeTab === "timetable" ? (
           <SchoolTimetableTab
             authHydrated={authHydrated}
@@ -325,7 +294,7 @@ function SchoolWorkspaceInner({
           <SchoolSyllabusTab
             searchQuery={searchQuery}
             syllabusUrl={siteConfig.syllabusUrl}
-            loadingSharedClasses={loadingSharedClasses}
+            loadingSharedClasses={false}
             sharedClassesError={sharedClassesError}
             syllabusClasses={syllabusClasses}
             myClassIds={myClassIds}
@@ -339,7 +308,7 @@ function SchoolWorkspaceInner({
             }
           />
         ) : null}
-      </div>
+      </Container>
     </div>
   );
 }

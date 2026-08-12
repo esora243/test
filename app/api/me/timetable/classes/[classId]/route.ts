@@ -1,5 +1,5 @@
 import { removeUserTimetableClassForSession } from "@/lib/personal-timetable";
-import { removeUserTimetableClassJson } from "@/lib/timetable-route-handlers";
+import { unauthorizedResult } from "@/lib/api-results";
 import { guardedSessionJsonRoute } from "@/lib/next-json-route";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,10 @@ export async function DELETE(request: Request, { params }: RouteContext) {
   return guardedSessionJsonRoute(
     request,
     { code: "timetable_remove_failed", message: "Failed to remove timetable class" },
-    (session) => removeUserTimetableClassJson({ removeClass: removeUserTimetableClassForSession }, session, classId),
+    async (session) => {
+      const result = await removeUserTimetableClassForSession(session, classId);
+      if (result === "unauthorized") return unauthorizedResult();
+      return { body: { ok: true, removed: true } };
+    },
   );
 }

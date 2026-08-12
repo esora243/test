@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { LineTokenVerifyError, verifyLineIdToken } from "@/lib/auth/line";
 import { LoginUserRejectedError } from "@/lib/auth/line-session";
 import { clearSessionCookie, setSessionCookie, SessionError } from "@/lib/auth/session";
+import { isCurrentLegalConsentVersion } from "@/lib/legal-consent";
 import { rejectRateLimitedRequest } from "@/lib/security/rate-limit";
 import { readJsonRequestBody, rejectCrossSiteRequest } from "@/lib/security/request";
 import { upsertUserByLineUid } from "@/lib/users";
@@ -42,6 +43,23 @@ export async function POST(request: Request) {
   if (!jsonBody.ok) return jsonBody.response;
   const body = jsonBody.body;
 
+  const legalConsentVersion =
+    body && typeof body === "object"
+      ? (body as { legalConsentVersion?: unknown }).legalConsentVersion
+      : null;
+  if (!isCurrentLegalConsentVersion(legalConsentVersion)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "legal_consent_required",
+          message: "Current legal consent is required",
+        },
+      },
+      { status: 400 },
+    );
+  }
+
   const idToken = body && typeof body === "object" ? (body as { idToken?: unknown }).idToken : null;
   if (typeof idToken !== "string" || !idToken) {
     return NextResponse.json({ ok: false, error: { code: "validation_error", message: "idToken is required" } }, { status: 400 });
@@ -49,8 +67,8 @@ export async function POST(request: Request) {
 
   try {
     const lineUid = (await verifyLineIdToken({ idToken })).lineUid;
-    const me = await upsertUserByLineUid(lineUid);
-    await setSessionCookie({ userId: me.id });
+    const me = await upsertUserByLineUid(lineUid, legalConsentVersion);
+    await setSessionCookie({ userId: me.id, legalConsentVersion });
     return NextResponse.json({ ok: true, item: me });
   } catch (error) {
     if (error instanceof LineTokenVerifyError) {

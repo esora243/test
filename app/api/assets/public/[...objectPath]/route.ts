@@ -42,7 +42,7 @@ function noStore(status: number) {
   return new NextResponse(null, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-export async function GET(_request: Request, { params }: { params: Promise<{ objectPath?: string[] }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ objectPath?: string[] }> }) {
   const bucketName = process.env.GCS_PUBLIC_ASSET_BUCKET?.trim();
   if (!bucketName) return noStore(503);
 
@@ -52,12 +52,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ obj
 
   try {
     const token = await getCloudRunAccessToken();
-    const response = await fetch(
-      `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(objectPath)}?alt=media`,
-      { headers: { Authorization: `Bearer ${token}` } },
-    );
-    if (response.status === 404 || response.status === 403) return noStore(404);
-    if (!response.ok) return noStore(502);
+    const acceptsAvif = request.headers.get("accept")?.includes("image/avif") ?? false;
+    const candidatePaths = acceptsAvif && objectPath.endsWith(".webp")
+      ? [objectPath.replace(/\.webp$/, ".avif"), objectPath]
+      : [objectPath];
+    let response: Response | null = null;
+    for (const candidatePath of candidatePaths) {
+      const candidate = await fetch(
+        `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucketName)}/o/${encodeURIComponent(candidatePath)}?alt=media`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (candidate.ok) {
+        response = candidate;
+        break;
+      }
+      if (candidate.status !== 404 && candidate.status !== 403) return noStore(502);
+    }
+    if (!response) return noStore(404);
 
     const contentType = response.headers.get("content-type") ?? undefined;
     if (!isAllowedPublicAssetContentType(contentType)) return noStore(404);
@@ -68,6 +79,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ obj
         "Cache-Control": PUBLIC_ASSET_CACHE_CONTROL,
         "Content-Type": contentType,
         "Content-Length": String(buffer.byteLength),
+        "Vary": "Accept",
       },
     });
   } catch {

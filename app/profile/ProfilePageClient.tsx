@@ -1,121 +1,174 @@
 "use client";
 
+import {
+  Bell,
+  Bookmark,
+  Dumbbell,
+  Edit,
+  FileText,
+  GraduationCap,
+  HelpCircle,
+  LogOut,
+  Mail,
+  ShieldCheck,
+  Stethoscope,
+  User,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { User, GraduationCap, MapPin, Mail, ChevronRight, LogOut, HelpCircle, Bell, Edit, Bookmark } from "lucide-react";
-import { useAuth } from "@/components/AuthContext";
 import { toast } from "sonner";
+import { useAuth } from "@/components/AuthContext";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Container } from "@/components/ui/Container";
+import { ListRow } from "@/components/ui/ListRow";
+import { LoadingState } from "@/components/ui/LoadingState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { LineFriendshipStatus } from "./LineFriendshipStatus";
 
+function ProfilePublicLinks() {
+  return (
+    <>
+      <Card className="overflow-hidden">
+        <div className="border-b border-subtle bg-brand-50 px-4 py-3">
+          <h2 className="text-body font-bold text-secondary">サポート</h2>
+        </div>
+        <div className="divide-y divide-subtle">
+          <ListRow icon={HelpCircle} label="よくある質問" href="/faq" />
+          <ListRow icon={Mail} label="お問い合わせ" href="/contact" />
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <div className="border-b border-subtle bg-brand-50 px-4 py-3">
+          <h2 className="text-body font-bold text-secondary">サービスについて</h2>
+        </div>
+        <div className="divide-y divide-subtle">
+          <ListRow icon={FileText} label="利用規約" href="/terms" />
+          <ListRow icon={ShieldCheck} label="プライバシーポリシー" href="/privacy" />
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export function ProfilePageClient() {
-  const { isLoggedIn, logout, openLoginModal, me, hydrated, initializing } = useAuth();
+  const { isLoggedIn, logout, openLoginModal, me, hydrated } = useAuth();
   const router = useRouter();
 
-  if (!hydrated || initializing) {
-    return <div className="w-full max-w-lg mx-auto p-4 min-h-[60vh]" />;
-  }
-
-  if (!isLoggedIn) {
+  if (!hydrated) {
     return (
-      <div className="w-full max-w-lg mx-auto p-4 flex flex-col items-center justify-center min-h-[60vh]">
-        <User size={48} className="text-brand-200 mb-4" />
-        <h2 className="text-xl font-bold text-gray-800 mb-2">マイページ</h2>
-        <p className="text-sm text-gray-500 mb-6 text-center">プロフィールや設定を確認するにはログインが必要です</p>
-        <button onClick={openLoginModal} className="bg-brand-500 text-white font-bold py-3 px-8 rounded-full shadow-sm hover:bg-brand-600 transition-colors">LINEでログインする</button>
+      <div className="bg-surface-canvas">
+        <PageHeader sticky title="マイページ" />
+        <Container className="py-section">
+          <LoadingState label="プロフィールを読み込んでいます" />
+        </Container>
       </div>
     );
   }
 
-  const handleLogout = async () => { await logout(); toast("ログアウトしました"); router.push("/"); };
+  if (!isLoggedIn) {
+    return (
+      <div className="bg-surface-canvas pb-20">
+        <PageHeader sticky title="マイページ" />
+        <Container className="space-y-4 py-section">
+          <Card className="p-8 text-center">
+            <User size={48} className="mx-auto mb-4 text-brand-200" aria-hidden="true" />
+            <p className="text-lead font-bold text-primary">ログインが必要です</p>
+            <p className="mb-6 mt-2 text-body text-secondary">プロフィールや設定を確認するにはログインが必要です。</p>
+            <Button fullWidth onClick={openLoginModal}>
+              LINEでログインする
+            </Button>
+          </Card>
+
+          <ProfilePublicLinks />
+        </Container>
+      </div>
+    );
+  }
+
+  const handleLogout = async () => {
+    await logout();
+    toast("ログアウトしました");
+    router.push("/");
+  };
+
   const universityLabel = me?.university?.name ?? "";
   const yearLabel = me?.graduationYear ? `${me.graduationYear}年卒` : "";
 
   return (
-    <div className="w-full max-w-lg mx-auto bg-[#F2F4F8] min-h-screen animate-slide-in-bottom pb-20">
-      <div className="bg-white px-6 py-8 border-b border-brand-100 shadow-sm relative">
-        <div className="flex flex-col items-center">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-brand-300 to-brand-500 flex items-center justify-center text-white font-bold text-3xl shadow-md border-4 border-white mb-3">
-            {universityLabel[0] || "医"}
-          </div>
-          <h2 className="text-xl font-bold text-gray-800">{me?.isProfileComplete ? `${universityLabel} ${yearLabel}` : "医学生"}</h2>
-          <p className="text-xs text-gray-500 mt-1 font-medium bg-brand-50 px-3 py-1 rounded-full border border-brand-100">ID: {me?.lineUidMasked}</p>
-          {!me?.isProfileComplete && (
-            <button onClick={() => router.push("/register")} className="mt-4 flex items-center gap-2 bg-brand-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-sm hover:bg-brand-600 active:scale-95 transition-all">
-              <Edit size={14} /> プロフィールを登録する
-            </button>
-          )}
-        </div>
-        {me?.isProfileComplete && (
-          <button onClick={() => router.push("/profile/edit")} className="absolute top-4 right-4 p-2 text-gray-400 hover:text-brand-500 transition-colors bg-gray-50 rounded-full"><Edit size={20} /></button>
-        )}
-      </div>
+    <div className="bg-surface-canvas pb-20">
+      <PageHeader
+        sticky
+        title="マイページ"
+        actions={
+          me?.isProfileComplete ? (
+            <Button variant="secondary" size="sm" onClick={() => router.push("/profile/edit")}>
+              <Edit size={16} aria-hidden="true" /> 編集
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="p-4 space-y-4 -mt-4">
-        <div className="bg-white rounded-2xl border border-brand-100 p-4">
-          <p className="text-xs font-bold text-brand-600">プロフィール完成度</p>
-          <div className="h-2 bg-gray-100 rounded-full mt-2 overflow-hidden"><div className={`h-full bg-brand-500 ${me?.isProfileComplete ? "w-full" : "w-2/5"}`} /></div>
-          <p className="text-sm text-gray-600 mt-2">{me?.isProfileComplete ? "マッチングに必要な基本情報が揃っています" : "大学・卒業年度などを登録すると、より合う情報を表示できます"}</p>
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-brand-50 overflow-hidden">
-          <div className="bg-brand-50/50 px-4 py-3 border-b border-brand-100">
-            <h3 className="text-sm font-bold text-gray-700 flex items-center gap-1.5"><User size={16} className="text-brand-500" /> 基本情報</h3>
+      <Container className="space-y-4 py-section">
+        <Card className="p-6 text-center">
+          <span className="mx-auto mb-3 flex h-24 w-24 items-center justify-center rounded-pill border-4 border-surface-card bg-brand-500 text-h1 font-bold text-inverse shadow-raised">
+            {universityLabel[0] || "医"}
+          </span>
+          <p className="text-lead font-bold text-primary">
+            {me?.isProfileComplete ? `${universityLabel} ${yearLabel}` : "医学生"}
+          </p>
+          <p className="mt-1 inline-block rounded-pill border border-subtle bg-brand-50 px-3 py-1 text-meta font-medium text-secondary">
+            ID: {me?.lineUidMasked}
+          </p>
+          {!me?.isProfileComplete ? (
+            <div className="mt-4 flex justify-center">
+              <Button onClick={() => router.push("/register")}>
+                <Edit size={14} aria-hidden="true" /> プロフィールを登録する
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+
+        {me?.isProfileComplete ? (
+          <Card className="overflow-hidden">
+            <div className="border-b border-subtle bg-brand-50 px-4 py-3">
+              <h2 className="flex items-center gap-1.5 text-body font-bold text-secondary">
+                <User size={16} className="text-brand-500" aria-hidden="true" /> 基本情報
+              </h2>
+            </div>
+            {/* 表示専用の行。押せないので chevron と hover は付けない。 */}
+            <div className="divide-y divide-subtle">
+              <ListRow icon={GraduationCap} label="大学・卒業年度" value={`${universityLabel} ${yearLabel}`} />
+              <ListRow icon={User} label="性別" value={me.gender || "未設定"} />
+              {me.clubs.length > 0 ? (
+                <ListRow
+                  icon={Dumbbell}
+                  label="部活・サークル"
+                  value={me.clubs.map((club) => club.name).join("、")}
+                />
+              ) : null}
+              {me.desiredSpecialty ? (
+                <ListRow icon={Stethoscope} label="希望診療科" value={me.desiredSpecialty.name} />
+              ) : null}
+            </div>
+          </Card>
+        ) : null}
+
+        <Card className="overflow-hidden">
+          <div className="divide-y divide-subtle">
+            <ListRow icon={Bookmark} label="保存済み" href="/profile/saved" />
+            <ListRow icon={Bell} label="通知設定" href="/profile/notifications" />
           </div>
-          <div className="divide-y divide-gray-50">
-            {me?.isProfileComplete && (
-              <>
-                <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-blue-50 text-blue-500 flex items-center justify-center"><GraduationCap size={16} /></div>
-                    <div><p className="text-[10px] text-gray-400 font-bold mb-0.5">大学・卒業年度</p><p className="text-sm text-gray-800 font-medium">{universityLabel} {yearLabel}</p></div>
-                  </div>
-                  <ChevronRight size={16} className="text-gray-300" />
-                </div>
-                <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-purple-50 text-purple-500 flex items-center justify-center"><User size={16} /></div>
-                    <div><p className="text-[10px] text-gray-400 font-bold mb-0.5">性別</p><p className="text-sm text-gray-800 font-medium">{me.gender || "未設定"}</p></div>
-                  </div>
-                  <ChevronRight size={16} className="text-gray-300" />
-                </div>
-                {me.clubs.length > 0 && (
-                  <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-green-50 text-green-500 flex items-center justify-center"><MapPin size={16} /></div>
-                      <div><p className="text-[10px] text-gray-400 font-bold mb-0.5">部活・サークル</p><p className="text-sm text-gray-800 font-medium">{me.clubs.map((club) => club.name).join("、")}</p></div>
-                    </div>
-                    <ChevronRight size={16} className="text-gray-300" />
-                  </div>
-                )}
-                {me.desiredSpecialty && (
-                  <div className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center"><Mail size={16} /></div>
-                      <div><p className="text-[10px] text-gray-400 font-bold mb-0.5">希望診療科</p><p className="text-sm text-gray-800 font-medium">{me.desiredSpecialty.name}</p></div>
-                    </div>
-                    <ChevronRight size={16} className="text-gray-300" />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-brand-50 overflow-hidden divide-y divide-gray-50">
-          <button onClick={() => router.push("/profile/saved")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
-            <div className="flex items-center gap-3"><Bookmark size={18} className="text-gray-400 group-hover:text-brand-500"/><span className="text-sm font-bold text-gray-700">保存済み</span></div><ChevronRight size={16} className="text-gray-300"/>
-          </button>
-          <button onClick={() => router.push("/profile/notifications")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
-            <div className="flex items-center gap-3"><Bell size={18} className="text-gray-400 group-hover:text-brand-500 transition-colors" /><span className="text-sm font-bold text-gray-700">通知設定</span></div>
-            <ChevronRight size={16} className="text-gray-300" />
-          </button>
-          <button onClick={() => router.push("/connect")} className="w-full flex items-center justify-between p-4 hover:bg-brand-50/50 transition-colors group">
-            <div className="flex items-center gap-3"><HelpCircle size={18} className="text-gray-400 group-hover:text-brand-500 transition-colors" /><span className="text-sm font-bold text-gray-700">よくある質問 / お問い合わせ</span></div>
-            <ChevronRight size={16} className="text-gray-300" />
-          </button>
-        </div>
+        </Card>
+
+        <ProfilePublicLinks />
+
         <LineFriendshipStatus />
-        <button onClick={handleLogout} className="w-full mt-6 flex items-center justify-center gap-2 py-4 bg-white rounded-2xl text-red-500 font-bold shadow-sm border border-red-50 hover:bg-red-50 transition-colors">
-          <LogOut size={18} /><span>ログアウト</span>
-        </button>
-      </div>
+
+        <Button variant="danger" size="lg" fullWidth onClick={() => void handleLogout()}>
+          <LogOut size={18} aria-hidden="true" /> ログアウト
+        </Button>
+      </Container>
     </div>
   );
 }

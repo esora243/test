@@ -17,8 +17,8 @@ export function LoginModalHost() {
         isOpen={isLoginModalOpen}
         onClose={closeLoginModal}
         error={error}
-        onLogin={async () => {
-          const result = await login();
+        onLogin={async (legalConsentVersion) => {
+          const result = await login(legalConsentVersion);
           if (result === "authenticated") toast.success("LINEでログインしました");
         }}
       />

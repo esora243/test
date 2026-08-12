@@ -16,10 +16,10 @@ test("profile save uses an app-owned Cloud SQL transaction", () => {
 });
 
 test("Cloud SQL schema preserves transactional relation constraints for profile data", () => {
-  const schema = readFileSync(join(process.cwd(), "cloudsql/migrations/20260524000000_initial_schema.sql"), "utf8");
+  const schema = readFileSync(join(process.cwd(), "cloudsql/baseline/20260730000000_schema.sql"), "utf8");
 
-  assert.match(schema, /unique \(user_id, club_id\)/);
-  assert.match(schema, /unique \(user_id, specialty_id\)/);
-  assert.match(schema, /unique \(user_id\)/);
-  assert.match(schema, /university_id uuid references universities\(id\)/);
+  assert.match(schema, /UNIQUE \(user_id, club_id\)/);
+  assert.match(schema, /UNIQUE \(user_id, specialty_id\)/);
+  assert.match(schema, /UNIQUE \(user_id\)/);
+  assert.match(schema, /FOREIGN KEY \(university_id\) REFERENCES public\.universities\(id\)/);
 });

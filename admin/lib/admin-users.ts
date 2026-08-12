@@ -2,7 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import { demoAdminUsers, isAdminDemoMode } from "./demo";
 import { assertNotActingOnSelf } from "./rbac";
 import { ConflictError, ValidationError } from "./errors";
 import type { AdminIdentity, AdminRole } from "./auth/types";
@@ -48,8 +47,6 @@ export function toAdminUserSnapshot(row: AdminUserRow): { email: string; role: A
 }
 
 export async function listAdminUserRows(): Promise<AdminUserRow[]> {
-  if (isAdminDemoMode()) return demoAdminUsers;
-
   const { rows } = await dbQuery<AdminUserDbRow>(
     `select ${ADMIN_USER_COLUMNS} from admin_users where deleted_at is null order by created_at asc`,
   );
@@ -57,8 +54,6 @@ export async function listAdminUserRows(): Promise<AdminUserRow[]> {
 }
 
 export async function getAdminUserRowById(id: string): Promise<AdminUserRow | null> {
-  if (isAdminDemoMode()) return demoAdminUsers.find((row) => row.id === id) ?? null;
-
   const { rows } = await dbQuery<AdminUserDbRow>(
     `select ${ADMIN_USER_COLUMNS} from admin_users where id = $1 and deleted_at is null limit 1`,
     [id],

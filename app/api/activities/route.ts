@@ -25,7 +25,7 @@ export async function GET(request: Request) {
         kind,
       });
 
-      return { body: { ok: true, items, nextCursor: null } };
+      return { body: { ok: true, items } };
     },
   );
 }

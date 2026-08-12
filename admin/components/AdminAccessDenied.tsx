@@ -1,3 +1,4 @@
+import { Circle } from "lucide-react";
 import { AdminAccessContractCopy } from "./AdminAccessContractCopy";
 import { buttonClasses } from "./ui/Button";
 import { cx } from "./ui/cn";
@@ -7,7 +8,7 @@ export function AdminAccessDenied() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-stone-100 px-6">
       <div className="w-full max-w-sm rounded-lg border border-stone-200 bg-white p-6 text-center shadow-sm">
         <div className="flex items-center justify-center gap-2 text-sm font-semibold text-stone-900">
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-600" aria-hidden="true" />
+          <Circle size={6} className="fill-orange-600 text-orange-600" aria-hidden="true" />
           Hugmeid Admin
         </div>
         <AdminAccessContractCopy className="mt-3 text-left" variant="denied" />

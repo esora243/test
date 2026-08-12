@@ -252,20 +252,13 @@ test("getAdminIdentityForPage uses the app-level admin Google session identity",
   assert.deepEqual(await getAdminIdentityForPage(), ownerIdentity("owner@example.com"));
 });
 
-test("adminApiRoute rejects local bypass and demo identity outside local", async () => {
+test("adminApiRoute rejects local bypass outside local", async () => {
   process.env.HUGMEID_DEPLOY_ENV = "staging";
   process.env.HUGMEID_DATABASE_ENV = "staging";
 
   process.env.ADMIN_LOCAL_AUTH_BYPASS_EMAIL = "owner@example.com";
-  let result = await callAdminRoute();
+  const result = await callAdminRoute();
   assert.equal(result.response.status, 403);
   assert.equal(result.body.error?.code, "local_bypass_not_allowed");
-  assert.equal(result.handlerCalled, false);
-
-  delete process.env.ADMIN_LOCAL_AUTH_BYPASS_EMAIL;
-  process.env.HUGMEID_ADMIN_DEMO_MODE = "1";
-  result = await callAdminRoute();
-  assert.equal(result.response.status, 403);
-  assert.equal(result.body.error?.code, "demo_mode_not_allowed");
   assert.equal(result.handlerCalled, false);
 });

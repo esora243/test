@@ -61,6 +61,8 @@ test("content workflow mutations lock the content row with FOR UPDATE", async ()
   });
   const { client, calls } = fakeClient([
     { rows: [before] },
+    { rows: [] },
+    { rows: [] },
     { rows: [after] },
     { rows: [] },
     { rows: [] },
@@ -69,8 +71,8 @@ test("content workflow mutations lock the content row with FOR UPDATE", async ()
   await setPublishedAt(client, "content-1", publishAt, "admin-1");
 
   assert.match(calls[0]?.text ?? "", /for update/i);
-  assert.match(calls[1]?.text ?? "", /first_published_at = case/i);
-  assert.equal(calls[1]?.values?.[0], publishAt);
+  assert.match(calls[3]?.text ?? "", /first_published_at = case/i);
+  assert.equal(calls[3]?.values?.[0], publishAt);
 });
 
 test("content updates run route policy callbacks after acquiring the row lock", async () => {
@@ -78,6 +80,8 @@ test("content updates run route policy callbacks after acquiring the row lock", 
   const after = contentRow({ slug: "new-slug" });
   const { client, calls } = fakeClient([
     { rows: [before] },
+    { rows: [] },
+    { rows: [] },
     { rows: [after] },
     { rows: [] },
     { rows: [] },
@@ -99,7 +103,7 @@ test("content updates run route policy callbacks after acquiring the row lock", 
   );
 
   assert.deepEqual(callbackOrder, ["locked-slug"]);
-  assert.match(calls[1]?.text ?? "", /update contents set/);
+  assert.match(calls[3]?.text ?? "", /update contents set/);
 });
 
 test("content updates stop before mutation when locked row slug policy rejects", async () => {
@@ -125,6 +129,8 @@ test("content version restore preserves deactivated state", async () => {
   const { client, calls } = fakeClient([
     { rows: [before] },
     { rows: [{ snapshot }] },
+    { rows: [] },
+    { rows: [] },
     { rows: [after] },
     { rows: [] },
     { rows: [] },
@@ -133,8 +139,8 @@ test("content version restore preserves deactivated state", async () => {
   const result = await restoreContentVersion(client, "content-1", 2, "admin-1");
 
   assert.equal(result.after.is_active, false);
-  assert.equal(calls[2]?.values?.[10], false);
-  assert.match(calls[2]?.text ?? "", /is_active = \$11/);
+  assert.equal(calls[4]?.values?.[10], false);
+  assert.match(calls[4]?.text ?? "", /is_active = \$11/);
 });
 
 test("content version restore maps slug collisions to ConflictError", async () => {
@@ -142,6 +148,8 @@ test("content version restore maps slug collisions to ConflictError", async () =
   const { client } = fakeClient([
     { rows: [contentRow()] },
     { rows: [{ snapshot: contentRow({ slug: "taken-slug" }) }] },
+    { rows: [] },
+    { rows: [] },
     { error: duplicate },
   ]);
 

@@ -2,11 +2,11 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import { demoContentCategoryOptions, demoContents, isAdminDemoMode } from "./demo";
 import { writeAuditLog } from "./audit";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { assertValidSlug } from "./slug";
 import { assertApprovalStatusMutable, publishStateOf } from "./publishing";
+import { assertContentAssetReferencesAvailable } from "./assets";
 import {
   CONTENT_TYPES,
   isContentType,
@@ -18,9 +18,9 @@ import {
 
 // Contents DB access layer for the admin app. Contents is the primary
 // editorial domain (docs/admin-management-app-spec.md "Contents Management").
-// Physical deletion is not supported — the hugmeid_admin database role only
-// has select/insert/update on `contents` (see
-// cloudsql/migrations/20260702000000_admin_app.sql) — so the only "removal"
+// Physical deletion is not supported — the hugmeid_admin_runtime capability
+// role only has select/insert/update on `contents` (see
+// cloudsql/migrations/20260730000002_runtime_access.sql) — so the only "removal"
 // path is setActive(..., false).
 
 const UNIQUE_VIOLATION = "23505";
@@ -109,17 +109,6 @@ export function pickContentInputFields(body: unknown): Partial<ContentInput> {
 }
 
 export async function listContentRows(filters: ContentFilters = {}): Promise<AdminContentRow[]> {
-  if (isAdminDemoMode()) {
-    const q = filters.q?.trim().toLowerCase();
-    return demoContents.filter((row) => {
-      if (q && !`${row.title} ${row.dek ?? ""} ${row.slug}`.toLowerCase().includes(q)) return false;
-      if (filters.type && row.content_type !== filters.type) return false;
-      if (filters.category && row.category !== filters.category) return false;
-      if (filters.state && publishStateOf(row) !== filters.state) return false;
-      return true;
-    });
-  }
-
   const conditions: string[] = [];
   const values: unknown[] = [];
 
@@ -153,15 +142,11 @@ export async function listContentRows(filters: ContentFilters = {}): Promise<Adm
 }
 
 export async function getContentRowById(id: string): Promise<AdminContentRow | null> {
-  if (isAdminDemoMode()) return demoContents.find((row) => row.id === id) ?? null;
-
   const { rows } = await dbQuery<AdminContentRow>(`select ${CONTENT_COLUMNS} from contents where id = $1 limit 1`, [id]);
   return rows[0] ?? null;
 }
 
 export async function listActiveContentCategories(): Promise<ContentCategoryOption[]> {
-  if (isAdminDemoMode()) return demoContentCategoryOptions;
-
   const { rows } = await dbQuery<ContentCategoryOption>(
     `select code, name, display_order, is_active
      from content_categories
@@ -201,7 +186,6 @@ async function insertContentVersion(client: PoolClient, row: AdminContentRow, ac
 }
 
 export async function listContentVersions(contentId: string): Promise<ContentVersionRow[]> {
-  if (isAdminDemoMode()) return [];
   const { rows } = await dbQuery<{
     id: string;
     content_id: string;
@@ -232,6 +216,11 @@ export async function createContent(
   }
   const slug = String(input.slug).trim();
   assertValidSlug(slug);
+  const normalizedHeroImageUrl = normalizeValue("heroImageUrl", input.heroImageUrl) as string | null;
+  await assertContentAssetReferencesAvailable(client, {
+    heroImageUrl: normalizedHeroImageUrl,
+    bodyMd: input.bodyMd,
+  });
 
   const values = [
     slug,
@@ -240,7 +229,7 @@ export async function createContent(
     String(input.title).trim(),
     normalizeValue("dek", input.dek),
     input.bodyMd,
-    normalizeValue("heroImageUrl", input.heroImageUrl),
+    normalizedHeroImageUrl,
     normalizeValue("relatedActivityId", input.relatedActivityId),
     normalizeValue("relatedJobId", input.relatedJobId),
     actorAdminId,
@@ -315,6 +304,14 @@ export async function updateContent(
     return { before, after: before };
   }
 
+  await assertContentAssetReferencesAvailable(client, {
+    heroImageUrl:
+      patch.heroImageUrl === undefined
+        ? before.hero_image_url
+        : (normalizeValue("heroImageUrl", patch.heroImageUrl) as string | null),
+    bodyMd: patch.bodyMd === undefined ? before.body_md : patch.bodyMd,
+  });
+
   values.push(actorAdminId);
   setClauses.push(`updated_by_admin_id = $${values.length}`);
   values.push(id);
@@ -356,6 +353,12 @@ export async function setPublishedAt(
   if (!before) throw new NotFoundError("Content not found");
   if (publishedAt && before.approval_status !== "approved") {
     throw new ValidationError("Content must be approved before publishing or scheduling", "approval_required");
+  }
+  if (publishedAt) {
+    await assertContentAssetReferencesAvailable(client, {
+      heroImageUrl: before.hero_image_url,
+      bodyMd: before.body_md,
+    });
   }
 
   const result = await client.query(
@@ -432,6 +435,10 @@ export async function restoreContentVersion(
   );
   const snapshot = rows[0]?.snapshot;
   if (!snapshot) throw new NotFoundError("Content version not found");
+  await assertContentAssetReferencesAvailable(client, {
+    heroImageUrl: snapshot.hero_image_url,
+    bodyMd: snapshot.body_md,
+  });
   let result;
   try {
     result = await client.query(
@@ -500,6 +507,12 @@ export async function setActive(
 ): Promise<{ before: AdminContentRow; after: AdminContentRow }> {
   const before = await fetchRowForUpdate(client, id);
   if (!before) throw new NotFoundError("Content not found");
+  if (isActive) {
+    await assertContentAssetReferencesAvailable(client, {
+      heroImageUrl: before.hero_image_url,
+      bodyMd: before.body_md,
+    });
+  }
 
   const result = await client.query(
     `update contents set is_active = $1, updated_by_admin_id = $2 where id = $3 returning ${CONTENT_COLUMNS}`,

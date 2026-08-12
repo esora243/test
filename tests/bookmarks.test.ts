@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { mapBookmarkRowToDto } from "../lib/bookmark-requests";
-import { deleteJobBookmarkJson, saveJobBookmarkJson } from "../lib/bookmark-route-handlers";
 import { withRequiredSession } from "../lib/api-results";
 import type { JobRow } from "../lib/jobs";
 
@@ -110,8 +109,12 @@ test("bookmark routes require a session before personal data access", () => {
   assert.match(listRoute, /sessionJsonRoute/);
   assert.match(listRoute, /listBookmarksForSession/);
   assert.match(itemRoute, /guardedSessionJsonRoute/);
+  assert.match(itemRoute, /saveJobBookmarkForSession/);
+  assert.match(itemRoute, /Job is not bookmarkable/);
   assert.match(activityRoute, /guardedSessionJsonRoute/);
+  assert.match(activityRoute, /saveActivityBookmarkForSession/);
   assert.match(contentRoute, /guardedSessionJsonRoute/);
+  assert.match(contentRoute, /saveContentBookmarkForSession/);
   assert.match(routeHelper, /readSessionFromCookies/);
   assert.match(routeHelper, /withRequiredSession/);
   assert.match(resultHelper, /apiErrorResult\("unauthorized", "Login is required", 401\)/);
@@ -133,19 +136,9 @@ test("shared session boundary does not touch personal data dependencies without 
   assert.equal(calls, 0);
 });
 
-test("bookmark JSON handlers preserve POST not-found and DELETE idempotency contracts", async () => {
-  const session = { userId: "user-1" };
+test("bookmark mutation routes preserve POST not-found and DELETE idempotency contracts", () => {
+  const jobRoute = readFileSync(join(process.cwd(), "app/api/me/bookmarks/jobs/[jobId]/route.ts"), "utf8");
 
-  assert.deepEqual(
-    await saveJobBookmarkJson({
-      saveBookmark: async () => "not_found",
-    }, session, "inactive-job"),
-    { body: { ok: false, error: { code: "not_found", message: "Job is not bookmarkable" } }, status: 404 },
-  );
-  assert.deepEqual(
-    await deleteJobBookmarkJson({
-      deleteBookmark: async () => "deleted",
-    }, session, "stale-job"),
-    { body: { ok: true, saved: false } },
-  );
+  assert.match(jobRoute, /notFoundResult\("Job is not bookmarkable"\)/);
+  assert.match(jobRoute, /\{ body: \{ ok: true, saved: false \} \}/);
 });

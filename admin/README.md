@@ -47,11 +47,10 @@ This bypass is refused outside `HUGMEID_DEPLOY_ENV=local` — see
 
 ## Database
 
-Uses the same Cloud SQL database as the public app, through the scoped
-`hugmeid_admin` role created in
-`../cloudsql/migrations/20260702000000_admin_app.sql`. Never point this app at
-the public app's `hugmeid_app` credentials, and never point the public app at
-`hugmeid_admin`.
+Uses the same Cloud SQL database as the public app through a separate
+environment-specific principal that inherits `hugmeid_admin_runtime`. Never
+reuse the public runtime principal. See
+`../docs/cloudsql-rebaseline.md` for provisioning and verification.
 
 ## Scripts
 

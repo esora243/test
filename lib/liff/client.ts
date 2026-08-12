@@ -5,13 +5,11 @@ import type { Liff } from "@line/liff";
 let liffPromise: Promise<Liff> | null = null;
 let sdkInitPromise: Promise<Liff> | null = null;
 let initPromise: Promise<LiffState> | null = null;
+const LIFF_LOGIN_PENDING_KEY = "hugmeid.liff.login-pending";
 
 export type LiffState = {
   isConfigured: boolean;
-  isInClient: boolean;
   isLoggedIn: boolean;
-  canShare: boolean;
-  canClose: boolean;
 };
 
 async function loadLiff() {
@@ -46,9 +44,35 @@ function getCurrentUrlParams() {
   return params;
 }
 
+function hasPendingLiffLogin() {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(LIFF_LOGIN_PENDING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPendingLiffLogin() {
+  try {
+    window.sessionStorage.setItem(LIFF_LOGIN_PENDING_KEY, "1");
+  } catch {
+    // Callback parameters still provide the normal initialization signal.
+  }
+}
+
+function clearPendingLiffLogin() {
+  try {
+    window.sessionStorage.removeItem(LIFF_LOGIN_PENDING_KEY);
+  } catch {
+    // A blocked storage API does not invalidate a completed LIFF initialization.
+  }
+}
+
 function shouldInitializeLiffImmediately() {
   if (typeof window === "undefined") return false;
   if (/Line\//i.test(window.navigator.userAgent)) return true;
+  if (hasPendingLiffLogin()) return true;
 
   const params = getCurrentUrlParams();
   for (const key of params.keys()) {
@@ -63,21 +87,24 @@ export async function initLiff(): Promise<LiffState> {
   initPromise = (async () => {
     const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
     if (!liffId) {
-      return { isConfigured: false, isInClient: false, isLoggedIn: false, canShare: false, canClose: false };
+      return { isConfigured: false, isLoggedIn: false };
     }
 
     if (!shouldInitializeLiffImmediately()) {
-      return { isConfigured: true, isInClient: false, isLoggedIn: false, canShare: false, canClose: false };
+      return { isConfigured: true, isLoggedIn: false };
     }
 
-    const liff = await initializeLiffSdk();
-    const isInClient = liff.isInClient();
+    let liff: Liff;
+    try {
+      liff = await initializeLiffSdk();
+    } catch (error) {
+      clearPendingLiffLogin();
+      throw error;
+    }
+    clearPendingLiffLogin();
     return {
       isConfigured: true,
-      isInClient,
       isLoggedIn: liff.isLoggedIn(),
-      canShare: typeof liff.shareTargetPicker === "function" && liff.isApiAvailable("shareTargetPicker"),
-      canClose: isInClient,
     };
   })();
 
@@ -86,7 +113,13 @@ export async function initLiff(): Promise<LiffState> {
 
 export async function loginWithLiff() {
   const liff = await initializeLiffSdk();
-  liff.login({ redirectUri: window.location.href });
+  markPendingLiffLogin();
+  try {
+    liff.login({ redirectUri: window.location.href });
+  } catch (error) {
+    clearPendingLiffLogin();
+    throw error;
+  }
 }
 
 export async function logoutFromLiff() {

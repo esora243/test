@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { AUTH_SESSION_COOKIE, SESSION_HINT_COOKIE, SESSION_HINT_VALUE } from "@/lib/auth/session-hint";
 
 function configuredHttpsOrigin(value: string | undefined) {
   const text = value?.trim();
@@ -28,9 +29,10 @@ function contentSecurityPolicy(nonce: string) {
   return [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' ${lineScriptSources.join(" ")}${devScriptPolicy}`,
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    // フォントは next/font でセルフホストするため Google Fonts の許可は不要。
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "font-src 'self' data:",
     `connect-src 'self' ${lineConnectSources.join(" ")}`,
     ["frame-src 'self'", ...lineFrameSources, syllabusOrigin].filter(Boolean).join(" "),
     "frame-ancestors 'self' https://liff.line.me https://*.line.me",
@@ -53,7 +55,39 @@ export function proxy(request: NextRequest) {
     },
   });
   response.headers.set("Content-Security-Policy", csp);
+  syncSessionHintCookie(request, response);
   return response;
+}
+
+/**
+ * httpOnly のセッション Cookie の有無を、クライアントから読める非機密のヒントに同期する。
+ * これがあると未ログイン訪問者は `/api/me` を呼ばずに済み、想定内の 401 が
+ * コンソールエラーとして残らなくなる。
+ * 既にログイン済みの利用者にも、次のページ遷移でヒントが自動的に付与される。
+ */
+function syncSessionHintCookie(request: NextRequest, response: NextResponse) {
+  const hasSession = request.cookies.has(AUTH_SESSION_COOKIE);
+  const hint = request.cookies.get(SESSION_HINT_COOKIE)?.value;
+
+  if (hasSession && hint !== SESSION_HINT_VALUE) {
+    response.cookies.set(SESSION_HINT_COOKIE, SESSION_HINT_VALUE, {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+    });
+    return;
+  }
+
+  if (!hasSession && hint !== undefined) {
+    response.cookies.set(SESSION_HINT_COOKIE, "", {
+      httpOnly: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 0,
+    });
+  }
 }
 
 export const config = {

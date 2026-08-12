@@ -1,104 +1,45 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-const schema = () =>
-  readFileSync(join(process.cwd(), "cloudsql/migrations/20260524000000_initial_schema.sql"), "utf8");
-const migration = (name: string) => readFileSync(join(process.cwd(), "cloudsql/migrations", name), "utf8");
-const migrationNames = () => readdirSync(join(process.cwd(), "cloudsql/migrations")).filter((name) => name.endsWith(".sql"));
-const seed = () =>
-  readFileSync(join(process.cwd(), "cloudsql/seeds/20260524000000_minimal_lookup_seed.sql"), "utf8");
-const opsScript = (name: string) => readFileSync(join(process.cwd(), "cloudsql/ops", name), "utf8");
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const sqlNames = (directory: string) =>
+  readdirSync(join(process.cwd(), directory))
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
 
-test("Cloud SQL schema covers app-owned runtime tables without external policy dependencies", () => {
-  const sql = schema();
+const BASELINE = "cloudsql/baseline/20260730000000_schema.sql";
+const REQUIRED_LOOKUPS = "cloudsql/seeds/20260730000001_required_lookups.sql";
+const RUNTIME_ACCESS = "cloudsql/migrations/20260730000002_runtime_access.sql";
+const ASSET_VARIANTS = "cloudsql/migrations/20260801000000_asset_variants.sql";
 
+test("Cloud SQL has one collision-free baseline-first artifact sequence", () => {
+  const artifacts = [
+    ...sqlNames("cloudsql/baseline"),
+    ...sqlNames("cloudsql/migrations"),
+    ...sqlNames("cloudsql/seeds"),
+  ].sort();
+  assert.deepEqual(artifacts, [
+    "20260730000000_schema.sql",
+    "20260730000001_required_lookups.sql",
+    "20260730000002_runtime_access.sql",
+    "20260801000000_asset_variants.sql",
+  ]);
+
+  const versions = artifacts.map((name) => name.slice(0, 14));
+  assert.equal(new Set(versions).size, versions.length, "active Cloud SQL artifact versions must be unique");
+  for (const name of artifacts) assert.match(name, /^[0-9]{14}_[a-z0-9_]+\.sql$/);
+});
+
+test("release baseline is a strict final schema with a checksum registry", () => {
+  const sql = read(BASELINE);
   for (const table of [
+    "schema_migrations",
     "users",
     "app_environment",
     "rate_limit_buckets",
-    "user_club_memberships",
-    "user_desired_specialties",
-    "bookmarks",
     "jobs",
-    "syllabus_pages",
-    "syllabus_class_entries",
-    "user_timetable_entries",
-    "syllabus_class_resources",
-    "syllabus_class_tasks",
-    "user_class_task_statuses",
-    "user_class_memos",
-    "user_class_tags",
-    "user_notification_settings",
-  ]) {
-    assert.match(sql, new RegExp(`create table if not exists ${table}`));
-  }
-
-  assert.match(sql, /create extension if not exists pgcrypto/);
-  assert.match(sql, /from pg_roles where rolname = 'hugmeid_app'/);
-  assert.match(sql, /create role hugmeid_app login/);
-  assert.match(sql, /create type line_friend_status/);
-  assert.match(sql, /create type syllabus_source_type/);
-  assert.match(sql, /external_auth_uid uuid unique/);
-  assert.match(sql, /create table if not exists app_environment/);
-  assert.match(sql, /database_environment/);
-  assert.match(sql, /create table if not exists rate_limit_buckets/);
-  assert.match(sql, /rate_limit_buckets_reset_idx/);
-  assert.match(sql, /jobs_apply_url_https_check/);
-  assert.match(sql, /syllabus_class_resources_url_https_check/);
-  assert.match(sql, /create_trigger_if_missing/);
-  assert.match(sql, /users_updated_at/);
-  assert.match(sql, /unique \(user_id, content_type, job_id\)/);
-  assert.match(sql, /unique \(user_id, syllabus_class_entry_id\)/);
-  assert.ok(
-    sql.indexOf("create role hugmeid_app login") < sql.indexOf("grant usage on schema public to hugmeid_app"),
-    "runtime role must exist before grants are applied",
-  );
-  assert.doesNotMatch(sql, /auth\.uid\(\)/);
-  assert.doesNotMatch(sql, /enable row level security/i);
-  assert.doesNotMatch(sql, /grant execute/i);
-  assert.doesNotMatch(sql, /grant select, insert, update, delete on all tables/i);
-  assert.doesNotMatch(sql, /alter default privileges in schema public grant select, insert, update, delete on tables/i);
-  assert.match(sql, /revoke all privileges on all tables in schema public from hugmeid_app/);
-  assert.match(sql, /revoke all privileges on all sequences in schema public from hugmeid_app/);
-  assert.match(sql, /alter default privileges in schema public revoke all privileges on tables from hugmeid_app/);
-  assert.match(sql, /grant select, insert, update, delete on rate_limit_buckets to hugmeid_app/);
-  assert.match(sql, /grant select, insert, update on users to hugmeid_app/);
-  assert.match(sql, /grant select, insert, delete on user_club_memberships, user_desired_specialties, bookmarks to hugmeid_app/);
-});
-
-test("Cloud SQL security hardening has an idempotent forward migration for existing databases", () => {
-  const names = migrationNames();
-  assert.ok(names.includes("20260525000000_security_hardening.sql"));
-  assert.deepEqual(names, [...names].sort(), "migrations must run in filename order");
-
-  const sql = migration("20260525000000_security_hardening.sql");
-
-  assert.match(sql, /create table if not exists app_environment/);
-  assert.match(sql, /insert into app_environment/);
-  assert.match(sql, /create table if not exists rate_limit_buckets/);
-  assert.match(sql, /rate_limit_buckets_reset_idx/);
-  assert.match(sql, /from pg_trigger/);
-  assert.match(sql, /tgname = 'app_environment_updated_at'/);
-  assert.match(sql, /jobs_apply_url_https_check/);
-  assert.match(sql, /syllabus_class_resources_url_https_check/);
-  assert.match(sql, /revoke all privileges on all tables in schema public from hugmeid_app/);
-  assert.match(sql, /alter default privileges in schema public revoke all privileges on tables from hugmeid_app/);
-  assert.match(sql, /grant select, insert, update, delete on rate_limit_buckets to hugmeid_app/);
-  assert.doesNotMatch(sql, /grant select, insert, update, delete on all tables/i);
-  assert.doesNotMatch(sql, /alter default privileges in schema public grant select, insert, update, delete on tables/i);
-  assert.match(sql, /grant select, insert, update on users to hugmeid_app/);
-});
-
-test("IA backend rebuild migration adds first-class activities, contents, bookmarks, and inquiries", () => {
-  const names = migrationNames();
-  assert.ok(names.includes("20260701000000_ia_backend_rebuild.sql"));
-  assert.deepEqual(names, [...names].sort(), "migrations must run in filename order");
-
-  const sql = migration("20260701000000_ia_backend_rebuild.sql");
-
-  for (const table of [
     "activity_kinds",
     "activities",
     "content_categories",
@@ -107,63 +48,258 @@ test("IA backend rebuild migration adds first-class activities, contents, bookma
     "activity_bookmarks",
     "content_bookmarks",
     "inquiries",
+    "syllabus_pages",
+    "syllabus_class_entries",
+    "user_timetable_entries",
+    "user_class_memos",
+    "user_class_tags",
+    "user_notification_settings",
+    "admin_users",
+    "admin_audit_logs",
+    "assets",
+    "content_versions",
+    "user_legal_consents",
   ]) {
-    assert.match(sql, new RegExp(`create table if not exists ${table}`));
-  }
-  assert.match(sql, /action_url is null or action_url ~\* '\^https:\/\//);
-  assert.match(sql, /source_url is null or source_url ~\* '\^https:\/\//);
-  assert.match(sql, /unique \(user_id, job_id\)/);
-  assert.match(sql, /unique \(user_id, activity_id\)/);
-  assert.match(sql, /unique \(user_id, content_id\)/);
-  assert.match(sql, /grant select on activities, contents to hugmeid_app/);
-  assert.match(sql, /grant select, insert, delete on job_bookmarks, activity_bookmarks, content_bookmarks to hugmeid_app/);
-  assert.match(sql, /grant select, insert, update on inquiries to hugmeid_app/);
-  assert.doesNotMatch(sql, /hugmeid_staging_app/);
-
-  const stagingGrants = opsScript("20260701_grant_staging_schema_create.sql");
-  assert.match(stagingGrants, /grant create on schema public to hugmeid_staging_app/);
-  assert.match(stagingGrants, /grant select on activities, contents to hugmeid_staging_app/);
-  assert.match(stagingGrants, /grant select, insert, delete on job_bookmarks, activity_bookmarks, content_bookmarks to hugmeid_staging_app/);
-  assert.match(stagingGrants, /grant select, insert, update on inquiries to hugmeid_staging_app/);
-});
-
-test("content attribution removal migration drops the unused source model", () => {
-  const sql = migration("20260711000000_remove_content_attribution.sql");
-
-  for (const column of ["author_or_source", "source_name", "source_url", "source_last_modified_at", "synced_at"]) {
-    assert.match(sql, new RegExp(`drop column ${column}`));
-  }
-});
-
-test("admin member list removal migration preserves referenced identities", () => {
-  const sql = migration("20260711010000_admin_user_list_removal.sql");
-
-  assert.match(sql, /add column if not exists deleted_at timestamptz/);
-  assert.match(sql, /check \(deleted_at is null or is_active = false\)/);
-  assert.doesNotMatch(sql, /delete from admin_users/);
-});
-
-test("Cloud SQL lookup seed provides required selectable profile and job values", () => {
-  const sql = seed();
-
-  for (const value of ["浜松医科大学", "運動部", "所属していない", "内科", "未定", "other", "part_time"]) {
-    assert.match(sql, new RegExp(value));
+    assert.match(sql, new RegExp(`CREATE TABLE public\\.${table}`));
   }
 
-  assert.match(sql, /insert into universities/);
-  assert.match(sql, /insert into clubs/);
-  assert.match(sql, /insert into specialties/);
-  assert.match(sql, /insert into job_categories/);
-  assert.match(sql, /insert into employment_types/);
+  assert.match(sql, /checksum_sha256 text NOT NULL/);
+  assert.match(sql, /applied_at timestamp with time zone DEFAULT clock_timestamp\(\) NOT NULL/);
+  assert.match(sql, /applied_by text DEFAULT CURRENT_USER NOT NULL/);
+  assert.match(sql, /admin_users_deleted_must_be_inactive/);
+  assert.match(sql, /purged_at timestamp with time zone/);
+  assert.match(sql, /first_published_at timestamp with time zone/);
+  assert.match(sql, /user_legal_consents_user_id_version_key UNIQUE \(user_id, version\)/);
+
+  assert.doesNotMatch(sql, /CREATE TABLE public\.bookmarks\b/);
+  for (const removedColumn of ["author_or_source", "source_name", "source_url", "source_last_modified_at", "synced_at"]) {
+    const contentsDefinition = sql.slice(
+      sql.indexOf("CREATE TABLE public.contents"),
+      sql.indexOf("CREATE TABLE public.employment_types"),
+    );
+    assert.doesNotMatch(contentsDefinition, new RegExp(`\\b${removedColumn}\\b`));
+  }
+  assert.doesNotMatch(sql, /create role|alter role|grant .* to hugmeid_/i);
+  assert.doesNotMatch(sql, /^\\/m);
 });
 
-test("content first publish marker migration is durable and backfilled", () => {
-  const names = migrationNames();
-  assert.ok(names.includes("20260708000000_content_first_published_at.sql"));
-  assert.deepEqual(names, [...names].sort(), "migrations must run in filename order");
+test("cluster bootstrap creates NOLOGIN capability roles with no elevated attributes", () => {
+  const sql = read("cloudsql/ops/bootstrap_roles.sql");
+  const executableSql = sql.replace(/^\s*--.*$/gm, "");
+  for (const role of ["hugmeid_schema_owner", "hugmeid_public_runtime", "hugmeid_admin_runtime"]) {
+    assert.match(sql, new RegExp(`create role ${role}`));
+  }
+  for (const attribute of [
+    "rolcanlogin",
+    "rolsuper",
+    "rolcreatedb",
+    "rolcreaterole",
+    "rolreplication",
+    "rolbypassrls",
+    "rolinherit",
+  ]) {
+    assert.match(sql, new RegExp(attribute));
+  }
+  assert.match(sql, /refusing to repair privileged flags automatically/);
+  assert.match(sql, /pg_auth_members/);
+  assert.match(sql, /aclexplode/);
+  assert.match(sql, /owned_objects/);
+  assert.match(sql, /pg_default_acl/);
+  assert.doesNotMatch(executableSql, /\balter role\b[\s\S]*\bnosuperuser\b/i);
+  assert.doesNotMatch(sql, /password/i);
+  assert.doesNotMatch(executableSql, /cloudsqlsuperuser/i);
+});
 
-  const sql = migration("20260708000000_content_first_published_at.sql");
-  assert.match(sql, /alter table contents add column if not exists first_published_at timestamptz/);
-  assert.match(sql, /set first_published_at = published_at/);
-  assert.match(sql, /where first_published_at is null\s+and published_at is not null/);
+test("database bootstrap gives pgcrypto a durable owner and explicit safe migration edge", () => {
+  const sql = read("cloudsql/ops/bootstrap_database.sql");
+  assert.match(sql, /alter database %I owner to hugmeid_schema_owner/);
+  assert.match(sql, /set local role hugmeid_schema_owner/);
+  assert.match(sql, /create extension if not exists pgcrypto with schema public/);
+  assert.match(sql, /database\.datdba/);
+  assert.match(sql, /extension\.extowner/);
+  assert.match(sql, /actual_database_owner is distinct from 'hugmeid_schema_owner'/);
+  assert.match(sql, /actual_extension_owner is distinct from 'hugmeid_schema_owner'/);
+  assert.match(sql, /to session_user with inherit true/);
+  assert.match(sql, /to session_user with set true/);
+  assert.match(sql, /to session_user with admin false/);
+});
+
+test("database environment attestation fails nonzero for missing or invalid labels", () => {
+  const sql = read("cloudsql/ops/attest_database_environment.sql");
+  const executableSql = sql.replace(/^\s*--.*$/gm, "");
+  assert.match(sql, /\\set ON_ERROR_STOP on/);
+  assert.match(sql, /raise exception 'target_environment is required'/);
+  assert.match(sql, /raise exception 'target_environment must be staging or production'/);
+  assert.doesNotMatch(executableSql, /\\quit/);
+});
+
+test("runtime binding validates safe inherited principals without forbidden Cloud SQL role toggles", () => {
+  const sql = read("cloudsql/ops/bind_runtime_roles.sql");
+  const executableSql = sql.replace(/^\s*--.*$/gm, "");
+  assert.match(sql, /rolcanlogin\s+and rolinherit/);
+  assert.match(sql, /and not rolsuper/);
+  assert.match(sql, /and not rolreplication/);
+  assert.match(sql, /and not rolbypassrls/);
+  assert.match(sql, /membership\.admin_option/);
+  assert.match(sql, /membership\.inherit_option/);
+  assert.match(sql, /membership\.set_option/);
+  assert.match(sql, /assert_runtime_binding/);
+  assert.match(sql, /\\set ON_ERROR_STOP on/);
+  assert.doesNotMatch(executableSql, /\\quit/);
+  assert.doesNotMatch(executableSql, /\balter role\b[\s\S]*\bnosuperuser\b/i);
+  assert.match(sql, /grant hugmeid_public_runtime to :"public_login" with inherit true/);
+  assert.match(sql, /grant hugmeid_public_runtime to :"public_login" with set true/);
+  assert.match(sql, /grant hugmeid_public_runtime to :"public_login" with admin false/);
+  assert.match(sql, /grant hugmeid_admin_runtime to :"admin_login" with inherit true/);
+  assert.match(sql, /grant hugmeid_admin_runtime to :"admin_login" with set true/);
+  assert.match(sql, /grant hugmeid_admin_runtime to :"admin_login" with admin false/);
+});
+
+test("runtime access is role-based, exact, append-only for consent, and excludes DDL", () => {
+  const sql = read(RUNTIME_ACCESS);
+  assert.match(sql, /revoke create on schema public from public/);
+  assert.match(sql, /grant usage on schema public to hugmeid_public_runtime, hugmeid_admin_runtime/);
+  assert.match(sql, /grant select, insert on public\.user_legal_consents to hugmeid_public_runtime/);
+  assert.match(sql, /grant select, insert on\s+public\.admin_audit_logs,\s+public\.content_versions/);
+  assert.doesNotMatch(sql, /grant[^;]*(?:update|delete)[^;]*user_legal_consents/i);
+  assert.doesNotMatch(sql, /grant create/i);
+  assert.doesNotMatch(sql, /grant .* on all tables/i);
+});
+
+test("asset variants are immutable, namespace-isolated, and narrowly granted", () => {
+  const sql = read(ASSET_VARIANTS);
+  assert.match(sql, /create table public\.asset_variants/);
+  assert.match(sql, /references public\.assets\(id, bucket\) on delete restrict/);
+  assert.match(sql, /unique \(asset_id, content_type, width\)/);
+  assert.match(sql, /content_type in \('image\/webp', 'image\/avif'\)/);
+  assert.match(sql, /assets_object_path_not_variant/);
+  assert.match(sql, /assets_public_url_matches_object_path/);
+  assert.match(sql, /asset_variants_active_parent/);
+  assert.match(sql, /grant select, insert on public\.asset_variants to hugmeid_admin_runtime/);
+  assert.doesNotMatch(sql, /grant[^;]*(?:update|delete)[^;]*asset_variants/i);
+});
+
+test("required lookup seed is one-time input for every app lookup domain", () => {
+  const sql = read(REQUIRED_LOOKUPS);
+  for (const table of [
+    "activity_kinds",
+    "content_categories",
+    "universities",
+    "clubs",
+    "specialties",
+    "job_categories",
+    "employment_types",
+  ]) {
+    assert.match(sql, new RegExp(`insert into ${table}`));
+  }
+  assert.doesNotMatch(sql, /on conflict/i, "registered baseline seed must not silently mutate existing rows");
+  assert.doesNotMatch(sql, /\bbegin\b|\bcommit\b/i, "the migration runner owns transaction boundaries");
+});
+
+test("pre-release SQL history is retained but excluded from the executable path", () => {
+  const historyRoot = "cloudsql/history/pre_release";
+  assert.ok(existsSync(join(process.cwd(), historyRoot, "README.md")));
+  assert.ok(existsSync(join(process.cwd(), historyRoot, "checksums.sha256")));
+  assert.ok(
+    existsSync(
+      join(process.cwd(), historyRoot, "migrations/20260719000000_remove_legacy_bookmarks.sql"),
+    ),
+  );
+  assert.match(read(`${historyRoot}/README.md`), /executable bootstrap path/);
+  assert.match(read(`${historyRoot}/checksums.sha256`), /^[0-9a-f]{64}\s{2}cloudsql\/history\/pre_release\//m);
+});
+
+test("migration runner and CI enforce replay, checksum, rollback, and unmanaged-DB guards", () => {
+  const runner = read("scripts/cloudsql-migrate.mjs");
+  const integration = read("scripts/cloudsql-integration-test.mjs");
+  const verifier = read("scripts/cloudsql-verify.mjs");
+  const schemaState = read("scripts/cloudsql-schema-state.mjs");
+  const prelock = read("cloudsql/ops/prelock_database_connect.sql");
+  const legacyConnect = read("cloudsql/ops/restrict_legacy_database_connect.sql");
+  const expectedSchema = JSON.parse(read("cloudsql/expected-schema-state.json")) as {
+    formatVersion: number;
+    checksumSha256: string;
+  };
+  const workflow = read(".github/workflows/ci.yml");
+
+  assert.match(runner, /Duplicate Cloud SQL artifact version/);
+  assert.match(runner, /Checksum or identity mismatch/);
+  assert.match(runner, /non-empty unmanaged database/);
+  assert.match(runner, /pg_advisory_lock/);
+  assert.match(runner, /--confirm-environment/);
+  assert.match(runner, /HUGMEID_EXPECTED_DATABASE/);
+  assert.match(runner, /membership\.inherit_option/);
+  assert.match(runner, /membership\.set_option/);
+  assert.match(runner, /pgcrypto must be owned by/);
+  assert.match(verifier, /intended_direct_membership/);
+  assert.match(verifier, /membership_options_safe/);
+  assert.match(verifier, /verifyDatabaseConnectIsolation/);
+  assert.match(verifier, /HUGMEID_OPERATOR_LOGIN_ROLE/);
+  assert.match(verifier, /cross-database login access/);
+  assert.match(read("cloudsql/ops/bind_runtime_roles.sql"), /revoke connect, temporary on database/);
+  assert.match(read("cloudsql/ops/bind_runtime_roles.sql"), /target_database/);
+  assert.match(read("cloudsql/ops/bind_runtime_roles.sql"), /operator_login/);
+  assert.match(read("cloudsql/ops/bind_runtime_roles.sql"), /effective_connect_set_is_exact/);
+  assert.match(prelock, /effective_connect_set_is_exact/);
+  assert.match(prelock, /session_is_bootstrap/);
+  assert.match(legacyConnect, /database_owner_role/);
+  assert.match(legacyConnect, /effective_connect_set_is_exact/);
+  assert.match(legacyConnect, /:'database_owner_role' = 'cloudsqlsuperuser'/);
+  for (const providerRole of [
+    "cloudsqlsuperuser",
+    "cloudsqlagent",
+    "cloudsqlimportexport",
+  ]) {
+    assert.match(legacyConnect, new RegExp(`'${providerRole}'`));
+  }
+  assert.doesNotMatch(legacyConnect, /rolname\\s+like\\s+'cloudsql%'/i);
+  assert.match(integration, /providerOwnedLegacyRestriction/);
+  assert.match(schemaState, /grantee_role\.rolname = 'cloudsqlsuperuser'/);
+  assert.match(schemaState, /object_acl\.grantee <> 0/);
+  assert.match(schemaState, /grantor_role\.rolname = 'pg_database_owner'/);
+  assert.match(schemaState, /object_acl\.object_kind = 'schema'/);
+  assert.match(schemaState, /object_acl\.privilege_type in \('USAGE', 'CREATE'\)/);
+  assert.match(integration, /verifyChecksumGuard/);
+  assert.match(integration, /verifyFailedMigrationRollback/);
+  assert.match(integration, /verifyUnmanagedDatabaseGuard/);
+  assert.match(integration, /verifyTargetAttestationGuard/);
+  assert.match(integration, /verifyPrincipalPrivilegeGuards/);
+  assert.match(integration, /verifyCapabilityRolePrivilegeGuards/);
+  assert.match(integration, /verifyPreservationRehearsal/);
+  assert.match(verifier, /captureSchemaState/);
+  assert.match(verifier, /Full schema-state mismatch/);
+  assert.equal(expectedSchema.formatVersion, 1);
+  assert.match(expectedSchema.checksumSha256, /^[0-9a-f]{64}$/);
+  assert.match(workflow, /Verify Cloud SQL baseline/);
+  assert.match(workflow, /npm run test:cloudsql/);
+});
+
+test("forward migrations may update runtime grants but enforce the new policy after apply", () => {
+  const runner = read("scripts/cloudsql-migrate.mjs");
+  assert.match(runner, /const hasPendingArtifacts = artifacts\.some/);
+  assert.match(runner, /verifyOnly \|\| !hasPendingArtifacts/);
+  assert.match(runner, /if \(result\.applied\.length > 0\)[\s\S]*inspectSchemaOwner\(client, schemaOwnerRole, true, true\)/);
+});
+
+test("preservation tooling is fail-closed and rehearsed against a separate database", () => {
+  const preservation = read("scripts/cloudsql-preservation.mjs");
+  const runbook = read("docs/cloudsql-rebaseline.md");
+  const packageJson = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
+
+  assert.deepEqual(packageJson.scripts["db:preserve"], "node scripts/cloudsql-preservation.mjs");
+  for (const table of ["admin_users", "admin_audit_logs", "assets", "asset_variants"]) {
+    assert.match(preservation, new RegExp(`"${table}"`));
+  }
+  assert.match(preservation, /begin isolation level repeatable read read only/);
+  assert.match(preservation, /Restore target .* is not empty/);
+  assert.match(preservation, /Preservation manifest mismatch/);
+  assert.match(preservation, /mode: 0o600/);
+  assert.match(preservation, /--confirm-environment/);
+  assert.match(preservation, /HUGMEID_EXPECTED_SOURCE_DATABASE/);
+  assert.match(preservation, /HUGMEID_EXPECTED_SOURCE_ENVIRONMENT/);
+  assert.match(preservation, /HUGMEID_EXPECTED_SOURCE_BUNDLE_SHA256/);
+  assert.match(preservation, /HUGMEID_OPERATOR_LOGIN_ROLE/);
+  assert.match(preservation, /Cross-environment preservation restore is forbidden/);
+  assert.match(runbook, /Never commit it/);
+  assert.match(runbook, /npm run db:preserve -- compare/);
 });

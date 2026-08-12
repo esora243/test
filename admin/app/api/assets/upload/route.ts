@@ -1,8 +1,8 @@
 import { adminApiRoute } from "@/lib/api-route";
 import { dbTransaction } from "@/lib/db/postgres";
 import { writeAuditLog } from "@/lib/audit";
-import { insertAssetRow } from "@/lib/assets";
-import { deleteStoredObject, uploadPublicContentImage, verifyPublicUrlReadable } from "@/lib/gcs";
+import { insertAssetRow, insertAssetVariants, type AssetRow } from "@/lib/assets";
+import { deleteStoredObjects, uploadPublicContentImage, verifyPublicUrlReadable } from "@/lib/gcs";
 import { ValidationError } from "@/lib/errors";
 
 // Both owners and editors may upload (editors upload for Contents; only
@@ -18,44 +18,53 @@ export const POST = adminApiRoute("any", async (identity, request) => {
   const buffer = Buffer.from(await (file as File).arrayBuffer());
   const uploaded = await uploadPublicContentImage(buffer);
 
-  const asset = await dbTransaction(async (client) => {
-    try {
+  let asset: AssetRow;
+  try {
+    asset = await dbTransaction(async (client) => {
       const inserted = await insertAssetRow(client, {
-        bucket: uploaded.bucket,
-        objectPath: uploaded.objectPath,
-        publicUrl: uploaded.publicUrl,
-        contentType: uploaded.contentType,
-        byteSize: uploaded.byteSize,
-        checksum: uploaded.checksum,
+        bucket: uploaded.source.bucket,
+        objectPath: uploaded.source.objectPath,
+        publicUrl: uploaded.source.publicUrl,
+        contentType: uploaded.source.contentType,
+        byteSize: uploaded.source.byteSize,
+        checksum: uploaded.source.checksum,
         uploadedByAdminId: identity.adminId,
       });
+      const variants = await insertAssetVariants(client, inserted.id, uploaded.variants);
+      const completeAsset = { ...inserted, variants };
 
       await writeAuditLog(client, {
         actorAdminId: identity.adminId,
         action: "asset.upload",
         resourceType: "assets",
         resourceId: inserted.id,
-        afterSnapshot: inserted,
+        afterSnapshot: completeAsset,
       });
 
-      return inserted;
-    } catch (error) {
-      await deleteStoredObject(uploaded.bucket, uploaded.objectPath).catch((cleanupError) => {
-        console.error("failed to clean up orphaned uploaded asset", cleanupError);
-      });
-      throw error;
-    }
-  });
+      return completeAsset;
+    });
+  } catch (error) {
+    await deleteStoredObjects([uploaded.source, ...uploaded.variants]).catch((cleanupError) => {
+      console.error("failed to clean up orphaned uploaded asset family", cleanupError);
+    });
+    throw error;
+  }
 
   // Eventual-consistency propagation delay on the public URL must not fail
   // the upload itself — only flag it so the caller can re-verify later.
-  const readable = await verifyPublicUrlReadable(asset.publicUrl);
+  const readable = await verifyPublicUrlReadable(uploaded.delivery.publicUrl);
 
   return {
     id: asset.id,
-    publicUrl: asset.publicUrl,
-    contentType: asset.contentType,
-    byteSize: asset.byteSize,
+    publicUrl: uploaded.delivery.publicUrl,
+    contentType: uploaded.delivery.contentType,
+    byteSize: uploaded.delivery.byteSize,
+    variants: asset.variants.map((variant) => ({
+      publicUrl: variant.publicUrl,
+      contentType: variant.contentType,
+      width: variant.width,
+      height: variant.height,
+    })),
     ...(readable ? {} : { warning: "public_url_not_yet_readable" }),
   };
 });

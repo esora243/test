@@ -1,9 +1,9 @@
 import { adminApiRoute } from "@/lib/api-route";
 import { dbTransaction } from "@/lib/db/postgres";
 import { writeAuditLog } from "@/lib/audit";
-import { countContentReferencesToUrl, getAssetRowById } from "@/lib/assets";
+import { getAssetRowById } from "@/lib/assets";
 import { purgeDeletedAsset } from "@/lib/asset-purge";
-import { deleteStoredObject } from "@/lib/gcs";
+import { deleteStoredObjects } from "@/lib/gcs";
 import { NotFoundError, ValidationError } from "@/lib/errors";
 import { uuidParam } from "@/lib/query-params";
 
@@ -15,7 +15,7 @@ function resolveAssetIdFromRequest(request: Request): string | undefined {
 
 // Owner-only physical deletion maintenance operation. Requires the asset to
 // already be logically deleted; the assets table itself is never physically
-// deleted from (hugmeid_admin has no delete grant on assets). Cloud Storage
+// deleted from (hugmeid_admin_runtime has no delete grant on assets). Cloud Storage
 // deletion happens first; the audit row is only written after it succeeds so
 // the log never claims the object was purged when it still exists.
 export const POST = adminApiRoute("owner", async (identity, request) => {
@@ -29,13 +29,10 @@ export const POST = adminApiRoute("owner", async (identity, request) => {
   if (!asset.deletedAt) {
     throw new ValidationError("Asset must be logically deleted before it can be purged", "not_logically_deleted");
   }
-  const activeReferenceCount = await countContentReferencesToUrl(asset.publicUrl);
-
   return purgeDeletedAsset({
     actorAdminId: identity.adminId,
     asset,
-    activeReferenceCount,
-    deleteStoredObject,
+    deleteStoredObjects,
     dbTransaction,
     writeAuditLog,
   });

@@ -56,3 +56,9 @@ export function buildUserTimetableResponse(entries: UserTimetableEntryDto[]) {
     grid: buildTimetableGrid(items),
   };
 }
+
+export function parseTimetableClassIdBody(body: unknown) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  const classId = (body as Record<string, unknown>).classId;
+  return typeof classId === "string" && classId.trim() ? classId : null;
+}

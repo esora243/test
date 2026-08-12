@@ -28,7 +28,7 @@ export async function GET(request: Request) {
         category,
       });
 
-      return { body: { ok: true, items, nextCursor: null } };
+      return { body: { ok: true, items } };
     },
   );
 }

@@ -1,23 +1,73 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { createSessionToken, SessionError, verifySessionToken } from "../lib/auth/session-token";
+import { LEGAL_CONSENT_VERSION } from "../lib/legal-consent";
+
+function signPayload(payload: object, secret = "test-secret") {
+  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = createHmac("sha256", secret).update(body).digest("base64url");
+  return `${body}.${signature}`;
+}
 
 test("session token verifies a signed payload", async () => {
   process.env.SESSION_SECRET = "test-secret";
-  const token = await createSessionToken({ userId: "user-1" });
+  const token = await createSessionToken({ userId: "user-1", legalConsentVersion: LEGAL_CONSENT_VERSION });
   assert.deepEqual(await verifySessionToken(token), { userId: "user-1" });
 });
 
 test("session token rejects a tampered signature", async () => {
   process.env.SESSION_SECRET = "test-secret";
-  const token = await createSessionToken({ userId: "user-1" });
+  const token = await createSessionToken({ userId: "user-1", legalConsentVersion: LEGAL_CONSENT_VERSION });
   const tampered = `${token.split(".")[0]}.invalid-signature`;
   await assert.rejects(
     () => verifySessionToken(tampered),
     (error) => error instanceof SessionError && error.code === "session_invalid",
   );
+});
+
+test("session token rejects legacy and stale legal consent claims", async () => {
+  process.env.SESSION_SECRET = "test-secret";
+  const exp = Math.floor(Date.now() / 1000) + 60;
+
+  await assert.rejects(
+    () => verifySessionToken(signPayload({ userId: "user-1", exp })),
+    (error) => error instanceof SessionError && error.code === "session_invalid",
+  );
+  await assert.rejects(
+    () =>
+      verifySessionToken(
+        signPayload({
+          userId: "user-1",
+          legalConsentVersion: "2026-01-01",
+          exp,
+        }),
+      ),
+    (error) => error instanceof SessionError && error.code === "session_invalid",
+  );
+});
+
+test("session token creation cannot promote a stale consent claim", async () => {
+  process.env.SESSION_SECRET = "test-secret";
+  await assert.rejects(
+    () =>
+      createSessionToken({
+        userId: "user-1",
+        legalConsentVersion: "2026-01-01" as typeof LEGAL_CONSENT_VERSION,
+      }),
+    (error) => error instanceof SessionError && error.code === "session_invalid",
+  );
+});
+
+test("session token signs the current legal consent without leaking it downstream", async () => {
+  process.env.SESSION_SECRET = "test-secret";
+  const token = await createSessionToken({ userId: "user-1", legalConsentVersion: LEGAL_CONSENT_VERSION });
+  const claims = JSON.parse(Buffer.from(token.split(".")[0], "base64url").toString("utf8")) as Record<string, unknown>;
+
+  assert.equal(claims.legalConsentVersion, LEGAL_CONSENT_VERSION);
+  assert.deepEqual(await verifySessionToken(token), { userId: "user-1" });
 });
 
 test("session token rejects oversized cookie payloads before signature work", async () => {
@@ -33,7 +83,7 @@ test("production session secret must have enough entropy", async () => {
   Object.defineProperty(process.env, "NODE_ENV", { value: "production", configurable: true, enumerable: true, writable: true });
   process.env.SESSION_SECRET = "short";
   await assert.rejects(
-    () => createSessionToken({ userId: "user-1" }),
+    () => createSessionToken({ userId: "user-1", legalConsentVersion: LEGAL_CONSENT_VERSION }),
     (error) => error instanceof SessionError && error.code === "session_secret_missing",
   );
   Object.defineProperty(process.env, "NODE_ENV", { value: previousNodeEnv, configurable: true, enumerable: true, writable: true });

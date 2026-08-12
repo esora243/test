@@ -2,26 +2,14 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import {
-  demoActivityKinds,
-  demoClubs,
-  demoContentCategories,
-  DEMO_EMPLOYMENT_TYPE_ID,
-  DEMO_JOB_CATEGORY_ID,
-  demoEmploymentTypes,
-  demoJobCategories,
-  demoSpecialties,
-  demoUniversities,
-  isAdminDemoMode,
-} from "./demo";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { assertValidSlug } from "./slug";
 
 // Master Data domain per docs/admin-management-app-spec.md "Master Data":
 // owner-only edits for a small set of low-risk label tables, plus view-only
 // reads for universities/clubs/specialties. No physical delete anywhere in
-// this file. The hugmeid_admin DB role grants match the launch depth per
-// table (see cloudsql/migrations/20260702000000_admin_app.sql):
+// this file. The hugmeid_admin_runtime grants match the launch depth per
+// table (see cloudsql/migrations/20260730000002_runtime_access.sql):
 //   - content_categories: select, insert, update
 //   - activity_kinds, job_categories, employment_types: select, update only
 //   - universities, clubs, specialties: select only
@@ -72,8 +60,6 @@ function toContentCategoryRow(row: ContentCategoryDbRow): ContentCategoryRow {
 }
 
 export async function listContentCategories(): Promise<ContentCategoryRow[]> {
-  if (isAdminDemoMode()) return demoContentCategories;
-
   const { rows } = await dbQuery<ContentCategoryDbRow>(
     `select ${CONTENT_CATEGORY_COLUMNS} from content_categories order by display_order asc, code asc`,
   );
@@ -82,8 +68,6 @@ export async function listContentCategories(): Promise<ContentCategoryRow[]> {
 
 /** Reference-count guard shown in the UI before allowing a category change/deactivation. */
 export async function countContentsByCategory(code: string): Promise<number> {
-  if (isAdminDemoMode()) return code === "school" ? 1 : 0;
-
   const { rows } = await dbQuery<{ count: string }>(
     `select count(*) as count from contents where category = $1 and is_active = true`,
     [code],
@@ -206,8 +190,6 @@ function toActivityKindRow(row: ActivityKindDbRow): ActivityKindRow {
 }
 
 export async function listActivityKinds(): Promise<ActivityKindRow[]> {
-  if (isAdminDemoMode()) return demoActivityKinds;
-
   const { rows } = await dbQuery<ActivityKindDbRow>(
     `select ${ACTIVITY_KIND_COLUMNS} from activity_kinds order by display_order asc, code asc`,
   );
@@ -215,8 +197,6 @@ export async function listActivityKinds(): Promise<ActivityKindRow[]> {
 }
 
 export async function countActivitiesByKind(code: string): Promise<number> {
-  if (isAdminDemoMode()) return code === "event" ? 1 : 0;
-
   const { rows } = await dbQuery<{ count: string }>(
     `select count(*) as count from activities where kind = $1 and is_active = true`,
     [code],
@@ -285,8 +265,6 @@ function toJobCategoryRow(row: JobCategoryDbRow): JobCategoryRow {
 }
 
 export async function listJobCategories(): Promise<JobCategoryRow[]> {
-  if (isAdminDemoMode()) return demoJobCategories;
-
   const { rows } = await dbQuery<JobCategoryDbRow>(
     `select ${JOB_CATEGORY_COLUMNS} from job_categories order by name asc`,
   );
@@ -294,8 +272,6 @@ export async function listJobCategories(): Promise<JobCategoryRow[]> {
 }
 
 export async function countJobsByCategory(id: string): Promise<number> {
-  if (isAdminDemoMode()) return id === DEMO_JOB_CATEGORY_ID ? 1 : 0;
-
   const { rows } = await dbQuery<{ count: string }>(
     `select count(*) as count from jobs where job_category_id = $1 and is_active = true`,
     [id],
@@ -358,8 +334,6 @@ function toEmploymentTypeRow(row: EmploymentTypeDbRow): EmploymentTypeRow {
 }
 
 export async function listEmploymentTypes(): Promise<EmploymentTypeRow[]> {
-  if (isAdminDemoMode()) return demoEmploymentTypes;
-
   const { rows } = await dbQuery<EmploymentTypeDbRow>(
     `select ${EMPLOYMENT_TYPE_COLUMNS} from employment_types order by name asc`,
   );
@@ -367,8 +341,6 @@ export async function listEmploymentTypes(): Promise<EmploymentTypeRow[]> {
 }
 
 export async function countJobsByEmploymentType(id: string): Promise<number> {
-  if (isAdminDemoMode()) return id === DEMO_EMPLOYMENT_TYPE_ID ? 1 : 0;
-
   const { rows } = await dbQuery<{ count: string }>(
     `select count(*) as count from jobs where employment_type_id = $1 and is_active = true`,
     [id],
@@ -431,8 +403,6 @@ type UniversityDbRow = {
 };
 
 export async function listUniversities(options: { includeInactive?: boolean } = {}): Promise<UniversityRow[]> {
-  if (isAdminDemoMode()) return demoUniversities;
-
   const { rows } = await dbQuery<UniversityDbRow>(
     `select id::text, name, region_code, prefecture, city, is_active, created_at::text, updated_at::text
      from universities
@@ -456,8 +426,6 @@ export type ClubRow = { id: string; name: string; isActive: boolean; createdAt: 
 type ClubDbRow = { id: string; name: string; is_active: boolean; created_at: string; updated_at: string };
 
 export async function listClubs(): Promise<ClubRow[]> {
-  if (isAdminDemoMode()) return demoClubs;
-
   const { rows } = await dbQuery<ClubDbRow>(
     `select id::text, name, is_active, created_at::text, updated_at::text from clubs order by name asc`,
   );
@@ -475,8 +443,6 @@ export type SpecialtyRow = { id: string; name: string; isActive: boolean; create
 type SpecialtyDbRow = { id: string; name: string; is_active: boolean; created_at: string; updated_at: string };
 
 export async function listSpecialties(): Promise<SpecialtyRow[]> {
-  if (isAdminDemoMode()) return demoSpecialties;
-
   const { rows } = await dbQuery<SpecialtyDbRow>(
     `select id::text, name, is_active, created_at::text, updated_at::text from specialties order by name asc`,
   );

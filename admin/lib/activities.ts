@@ -2,7 +2,6 @@ import "server-only";
 
 import type { PoolClient } from "pg";
 import { dbQuery } from "./db/postgres";
-import { demoActivities, isAdminDemoMode } from "./demo";
 import { writeAuditLog } from "./audit";
 import { ConflictError, NotFoundError, ValidationError } from "./errors";
 import { assertActivityDateRange } from "./date-range";
@@ -87,11 +86,6 @@ const LIST_SELECT = `
 `;
 
 export async function listActivityRows(filters: ActivityRowFilters = {}): Promise<ActivityListRow[]> {
-  if (isAdminDemoMode()) {
-    const q = filters.q?.trim().toLowerCase();
-    return q ? demoActivities.filter((row) => `${row.title} ${row.host_name}`.toLowerCase().includes(q)) : demoActivities;
-  }
-
   const conditions: string[] = [];
   const values: unknown[] = [];
   const q = typeof filters.q === "string" ? filters.q.trim() : "";
@@ -110,32 +104,6 @@ export async function listActivityRows(filters: ActivityRowFilters = {}): Promis
 }
 
 export async function getActivityRowById(id: string): Promise<ActivityDetailRow | null> {
-  if (isAdminDemoMode()) {
-    const row = demoActivities.find((activity) => activity.id === id);
-    return row
-      ? {
-          ...row,
-          slug: "demo-activity",
-          kind: "event",
-          summary: "留学生向けのキャリア相談イベントです。",
-          description_md: "履歴書、応募先探し、面接準備を相談できます。",
-          action_url: "https://example.com/events",
-          target_audience: "留学生",
-          location_detail: "オンライン",
-          starts_at: "2026-07-20T10:00:00.000Z",
-          ends_at: "2026-07-20T11:30:00.000Z",
-          capacity_display: "20名",
-          requirements_json: [],
-          benefits_json: [],
-          source_name: "Demo",
-          source_url: "https://example.com",
-          source_last_modified_at: row.updated_at,
-          synced_at: row.updated_at,
-          created_at: row.updated_at,
-        }
-      : null;
-  }
-
   const { rows } = await dbQuery<ActivityDetailRow>(
     `
       select

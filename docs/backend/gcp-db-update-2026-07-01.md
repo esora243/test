@@ -7,7 +7,7 @@ Connection name: `vaulted-art-497110-m6:asia-northeast1:hugmeid-postgres`
 
 ## Applied Migration
 
-- `cloudsql/migrations/20260701000000_ia_backend_rebuild.sql`
+- `cloudsql/history/pre_release/migrations/20260701000000_ia_backend_rebuild.sql`
 
 ## Staging
 

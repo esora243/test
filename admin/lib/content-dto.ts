@@ -1,8 +1,8 @@
 // Contents domain types shared between the DB access layer (lib/contents.ts)
 // and the app/contents/** pages and API routes. Mirrors the parent public
 // app's `contents` table shape (lib/content-dto.ts, lib/contents.ts there),
-// plus the admin-only created_by_admin_id/updated_by_admin_id columns added
-// by cloudsql/migrations/20260702000000_admin_app.sql.
+// plus the admin-only created_by_admin_id/updated_by_admin_id columns in
+// cloudsql/baseline/20260730000000_schema.sql.
 
 export const CONTENT_TYPES = ["article", "guide", "faq", "story", "sponsor_story"] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number];

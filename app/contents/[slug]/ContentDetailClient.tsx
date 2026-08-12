@@ -1,21 +1,48 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { AdBanner } from "@/components/AdBanner";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { SaveButton } from "@/components/SaveButton";
 import { useSavedItems } from "@/components/SavedItemsContext";
+import { ButtonLink } from "@/components/ui/Button";
+import { DetailScaffold } from "@/components/ui/DetailScaffold";
 import type { ContentDetailDto } from "@/lib/content-dto";
-import { MarkdownContent } from "@/components/MarkdownContent";
 
 export function ContentDetailClient({ item }: { item: ContentDetailDto }) {
   const { isSaved, toggleSaved } = useSavedItems();
-  return <><AdBanner
-      size="inline"
-      href="https://example.com/sponsor/school-tuition"
-      name="学費サポート・給付型奨学金の最新案内"
-      description="医学生向け給付型プログラムを LINE で受け取る"
-      badge="Sponsored"
-    />
-    <article className="max-w-lg mx-auto p-4 pb-4"><div className="flex justify-between"><Link href="/contents" className="p-2"><ArrowLeft/></Link><SaveButton saved={isSaved("content", item.id)} onClick={() => void toggleSaved("content", item.id)}/></div><span className="text-xs font-bold text-brand-600">{item.category.name}</span><h1 className="text-2xl font-bold mt-2">{item.title}</h1>{item.dek ? <p className="text-gray-500 mt-3 text-lg">{item.dek}</p> : null}<div className="mt-7 text-gray-700"><MarkdownContent source={item.body}/></div><div className="flex gap-2 mt-8">{item.relatedActivitySlug ? <Link href={`/activities/${item.relatedActivitySlug}`} className="rounded-xl bg-brand-500 text-white p-3 font-bold">関連する活動を見る</Link> : null}{item.relatedJobSlug ? <Link href={`/jobs/${item.relatedJobSlug}`} className="rounded-xl bg-brand-500 text-white p-3 font-bold">関連する求人を見る</Link> : null}</div></article></>;
+
+  return (
+    <DetailScaffold
+      title="コンテンツの詳細"
+      backLabel="コンテンツ一覧へ戻る"
+      backHref="/contents"
+      actions={
+        <SaveButton compact saved={isSaved("content", item.id)} onClick={() => void toggleSaved("content", item.id)} />
+      }
+    >
+      <article>
+        <span className="text-meta font-bold text-brand-600">{item.category.name}</span>
+        <h1 className="mt-2 text-h1 font-bold leading-snug text-primary">{item.title}</h1>
+        {item.dek ? <p className="mt-3 text-lead text-secondary">{item.dek}</p> : null}
+
+        <div className="mt-7 text-body text-secondary">
+          <MarkdownContent source={item.body} />
+        </div>
+
+        {item.relatedActivitySlug || item.relatedJobSlug ? (
+          <div className="mt-8 flex flex-wrap gap-2">
+            {item.relatedActivitySlug ? (
+              <ButtonLink href={`/activities/${item.relatedActivitySlug}`} prefetch={false} variant="secondary">
+                関連する活動を見る
+              </ButtonLink>
+            ) : null}
+            {item.relatedJobSlug ? (
+              <ButtonLink href={`/jobs/${item.relatedJobSlug}`} prefetch={false} variant="secondary">
+                関連する求人を見る
+              </ButtonLink>
+            ) : null}
+          </div>
+        ) : null}
+      </article>
+    </DetailScaffold>
+  );
 }
